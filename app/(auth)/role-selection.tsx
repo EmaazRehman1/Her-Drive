@@ -63,7 +63,7 @@ export default function RoleSelectionScreen() {
           </TouchableOpacity>
 
           {/* Admin Role Card */}
-          <TouchableOpacity 
+          {/* <TouchableOpacity 
             style={styles.roleCard}
             onPress={() => handleRoleSelection('admin')}
           >
@@ -74,7 +74,7 @@ export default function RoleSelectionScreen() {
             <Text style={styles.roleDescription}>
               Manage users, monitor rides, and analyze platform data
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
       </View>
 
@@ -91,13 +91,14 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
+    marginTop:10,
   },
   backgroundImage: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
-    height: '35%',
+    height: '40%',
     opacity: 0.3,
     zIndex: -1,
   },

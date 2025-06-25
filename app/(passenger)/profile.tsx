@@ -163,7 +163,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
         
-        <Text style={styles.version}>RideZen v1.0.0</Text>
+        <Text style={styles.version}>HerDrive v1.0.0</Text>
       </ScrollView>
     </SafeAreaView>
   );

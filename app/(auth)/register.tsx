@@ -10,13 +10,14 @@ import {
   ScrollView
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Mail, Lock, User, ArrowRight, Phone, BadgeCheck, MapPin, Building } from 'lucide-react-native';
+import { Mail, Lock, User, ArrowRight, Phone, BadgeCheck, MapPin, Building, UserCheck } from 'lucide-react-native';
 import { useAuth } from '@/hooks/useAuth';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-// import { Image } from 'react-native-svg';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
+
 
 
 export default function RegisterScreen() {
@@ -29,12 +30,13 @@ export default function RegisterScreen() {
   const [department, setDepartment] = useState('');
   const [error, setError] = useState('');
   const [image, setImage] = useState(null);
+  const [role, setRole] = useState('');
   const [address, setAddress] = useState('');
   const { register, isLoading } = useAuth();
   const router = useRouter();
 
   const handleRegister = async () => {
-    if (!name || !email || !password || !confirmPassword || !cnic || !phoneNumber  || !department || !address  || !image) {
+    if (!name || !email || !password || !confirmPassword || !cnic || !phoneNumber || !department || !address || !image) {
       setError('Please fill in all fields');
       return;
     }
@@ -106,9 +108,9 @@ export default function RegisterScreen() {
             <TouchableOpacity onPress={pickImage} style={styles.imagePicker}>
               {image ? (
                 <>
-               
-                <Text onPress={handleRemove} style={styles.removeImg}>Remove Image</Text>
-                <Image source={{ uri: image }} style={styles.imagePreview} />
+
+                  <Text onPress={handleRemove} style={styles.removeImg}>Remove Image</Text>
+                  <Image source={{ uri: image }} style={styles.imagePreview} />
                 </>
               ) : (
                 <View style={styles.imagePlaceholder}>
@@ -118,7 +120,18 @@ export default function RegisterScreen() {
             </TouchableOpacity>
 
 
-
+            {/* <View style={styles.inputContainer}>
+              <UserCheck size={20} color="#757575" style={styles.inputIcon} />
+              <Picker
+                selectedValue={role}
+                onValueChange={(itemValue) => setRole(itemValue)}
+                style={styles.picker}
+              >
+                <Picker.Item label="Select Role" value="" />
+                <Picker.Item label="Passenger" value="passenger" />
+                <Picker.Item label="Driver" value="driver" />
+              </Picker>
+            </View> */}
 
             <View style={styles.inputContainer}>
               <Phone size={20} color="#757575" style={styles.inputIcon} />
@@ -339,13 +352,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#CCC',
   },
-  removeImg:{
+  removeImg: {
     color: '#FF3B30',
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'right',
     marginBottom: 8,
-  }
+  },
+  picker: {
+  flex: 1,
+  height: 56,
+  color: '#212121',
+  fontSize: 16,
+},
+
 
 
 });

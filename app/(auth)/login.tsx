@@ -32,7 +32,7 @@ export default function LoginScreen() {
     setError('');
     try {
       await login(email, password);
-      router.replace('/(auth)/role-selection');
+      // router.replace('/(auth)/role-selection');
     } catch (err) {
       setError('Invalid email or password');
     }
