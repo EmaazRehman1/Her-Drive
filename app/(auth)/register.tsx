@@ -34,9 +34,10 @@ export default function RegisterScreen() {
   const [address, setAddress] = useState('');
   const { register, isLoading } = useAuth();
   const router = useRouter();
+  const [data,setData] = useState({});
 
-  const handleRegister = async () => {
-    if (!name || !email || !password || !confirmPassword || !cnic || !phoneNumber || !department || !address || !image) {
+const handleRegister = async () => {
+    if (!name || !email || !password || !confirmPassword || !cnic || !phoneNumber) {
       setError('Please fill in all fields');
       return;
     }
@@ -45,38 +46,27 @@ export default function RegisterScreen() {
       setError('Passwords do not match');
       return;
     }
-
+    
+    const newUser = {
+      name,
+      email,
+      password,
+      cnic,
+      phoneNumber,
+      department,
+      role,
+      address,
+    };
+    
+    setData(newUser);
     setError('');
-    try {
-      await register(name, email, password);
-      router.replace('/(auth)/role-selection');
-    } catch (err) {
-      setError('Registration failed. Please try again.');
-    }
-  };
-
-  const pickImage = async () => {
-    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (permissionResult.granted === false) {
-      alert('Permission to access camera roll is required!');
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.5,
+    
+    router.replace({
+      pathname: '/(auth)/role-selection',
+      params: { userData: JSON.stringify(newUser) }
     });
+};
 
-    if (!result.canceled) {
-      setImage(result.assets[0].uri); // updated for new API response
-    }
-  };
-
-  const handleRemove = () => {
-    setImage(null);
-  }
 
 
   return (
@@ -105,7 +95,7 @@ export default function RegisterScreen() {
               />
             </View>
 
-            <TouchableOpacity onPress={pickImage} style={styles.imagePicker}>
+            {/* <TouchableOpacity onPress={pickImage} style={styles.imagePicker}>
               {image ? (
                 <>
 
@@ -117,7 +107,7 @@ export default function RegisterScreen() {
                   <Text style={{ color: '#757575' }}>+ Upload Image</Text>
                 </View>
               )}
-            </TouchableOpacity>
+            </TouchableOpacity> */}
 
 
             {/* <View style={styles.inputContainer}>
@@ -158,7 +148,7 @@ export default function RegisterScreen() {
               />
             </View>
 
-            <View style={styles.inputContainer}>
+            {/* <View style={styles.inputContainer}>
               <MapPin size={20} color="#757575" style={styles.inputIcon} />
 
               <TextInput
@@ -168,7 +158,7 @@ export default function RegisterScreen() {
                 onChangeText={setAddress}
 
               />
-            </View>
+            </View> */}
 
             <View style={styles.inputContainer}>
               <Building size={20} color="#757575" style={styles.inputIcon} />

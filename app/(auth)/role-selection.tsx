@@ -5,25 +5,57 @@ import { Car, User, ShieldCheck } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '@/hooks/useAuth';
-
+import { useLocalSearchParams } from 'expo-router';
+type RegistrationData = {
+  name: string;
+  email: string;
+  phone: string;
+  cnic: string;
+  password: string;
+  role: 'passenger' | 'driver' | 'admin';
+};
 export default function RoleSelectionScreen() {
   const router = useRouter();
   const { setUserRole } = useAuth();
+   const { userData } = useLocalSearchParams();
+    const {register } = useAuth();      
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleRoleSelection = (role: 'passenger' | 'driver' | 'admin') => {
+  const handleRoleSelection =async (role: 'passenger' | 'driver' | 'admin') => {
     setUserRole(role);
+    try {
+    setIsLoading(true);
     
-    switch (role) {
-      case 'passenger':
-        router.replace('/(passenger)/');
-        break;
-      case 'driver':
-        router.replace('/(driver)/');
-        break;
-      case 'admin':
-        router.replace('/(admin)/');
-        break;
-    }
+    // Create a new combined object explicitly
+    const registrationData = {
+      name: userData.name,
+      email: userData.email,
+      phone: userData.phone,
+      cnic: userData.cnic,
+      password: userData.password,
+      role: role
+    };
+
+    await register(registrationData);
+    
+  } catch (e: any) {
+    setError(e.message || 'Registration failed');
+  } finally {
+    setIsLoading(false);
+  }
+    
+    // switch (role) {
+    //   case 'passenger':
+    //     router.replace('/(passenger)/');
+    //     break;
+    //   case 'driver':
+    //     router.replace('/(driver)/');
+    //     break;
+    //   case 'admin':
+    //     router.replace('/(admin)/');
+    //     break;
+    // }
   };
 
   return (
