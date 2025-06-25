@@ -73,7 +73,7 @@ const handleEmailSubmit = async () => {
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ email, otp }),
+          body: JSON.stringify({ email, otp:Number(otp) }),
         });
   
         const data = await response.json();
