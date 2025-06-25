@@ -65,7 +65,8 @@ const handleEmailSubmit = async () => {
    const Verify = async () => {
       setIsLoading(true);
     //   setError(null);
-  
+    console.log(otp)
+    console.log(email)
       try {
         const response = await fetch('https://herdrive.vercel.app/api/otp/validateOTP', {
           method: 'POST',
