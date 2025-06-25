@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Car, User, ShieldCheck } from 'lucide-react-native';
@@ -27,7 +27,7 @@ export default function RoleSelectionScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <ScrollView style={styles.container}>
       <StatusBar style="dark" />
       <View style={styles.content}>
         <Text style={styles.title}>Choose Your Role</Text>
@@ -83,7 +83,7 @@ export default function RoleSelectionScreen() {
         style={styles.backgroundImage}
         contentFit="cover"
       />
-    </SafeAreaView>
+    </ScrollView>
   );
 }
 

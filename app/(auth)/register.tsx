@@ -1,40 +1,49 @@
 import { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  TextInput, 
-  TouchableOpacity, 
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
   ScrollView
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Mail, Lock, User, ArrowRight } from 'lucide-react-native';
+import { Mail, Lock, User, ArrowRight, Phone, BadgeCheck, MapPin, Building } from 'lucide-react-native';
 import { useAuth } from '@/hooks/useAuth';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+// import { Image } from 'react-native-svg';
+import * as ImagePicker from 'expo-image-picker';
+import { Image } from 'react-native';
+
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [cnic, setCnic] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [department, setDepartment] = useState('');
   const [error, setError] = useState('');
+  const [image, setImage] = useState(null);
+  const [address, setAddress] = useState('');
   const { register, isLoading } = useAuth();
   const router = useRouter();
 
   const handleRegister = async () => {
-    if (!name || !email || !password || !confirmPassword) {
+    if (!name || !email || !password || !confirmPassword || !cnic || !phoneNumber  || !department || !address  || !image) {
       setError('Please fill in all fields');
       return;
     }
-    
+
     if (password !== confirmPassword) {
       setError('Passwords do not match');
       return;
     }
-    
+
     setError('');
     try {
       await register(name, email, password);
@@ -43,6 +52,30 @@ export default function RegisterScreen() {
       setError('Registration failed. Please try again.');
     }
   };
+
+  const pickImage = async () => {
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (permissionResult.granted === false) {
+      alert('Permission to access camera roll is required!');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+    });
+
+    if (!result.canceled) {
+      setImage(result.assets[0].uri); // updated for new API response
+    }
+  };
+
+  const handleRemove = () => {
+    setImage(null);
+  }
+
 
   return (
     <SafeAreaView style={styles.container}>
@@ -54,12 +87,12 @@ export default function RegisterScreen() {
         <ScrollView contentContainerStyle={styles.scrollContainer}>
           <View style={styles.header}>
             <Text style={styles.title}>Create Account</Text>
-            <Text style={styles.subtitle}>Sign up to get started with RideZen</Text>
+            <Text style={styles.subtitle}>Sign up to get started with HerDrive</Text>
           </View>
 
           <View style={styles.form}>
             {error ? <Text style={styles.error}>{error}</Text> : null}
-            
+
             <View style={styles.inputContainer}>
               <User size={20} color="#757575" style={styles.inputIcon} />
               <TextInput
@@ -67,6 +100,72 @@ export default function RegisterScreen() {
                 placeholder="Full Name"
                 value={name}
                 onChangeText={setName}
+              />
+            </View>
+
+            <TouchableOpacity onPress={pickImage} style={styles.imagePicker}>
+              {image ? (
+                <>
+               
+                <Text onPress={handleRemove} style={styles.removeImg}>Remove Image</Text>
+                <Image source={{ uri: image }} style={styles.imagePreview} />
+                </>
+              ) : (
+                <View style={styles.imagePlaceholder}>
+                  <Text style={{ color: '#757575' }}>+ Upload Image</Text>
+                </View>
+              )}
+            </TouchableOpacity>
+
+
+
+
+            <View style={styles.inputContainer}>
+              <Phone size={20} color="#757575" style={styles.inputIcon} />
+
+              <TextInput
+                style={styles.input}
+                placeholder="Phone Number"
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                keyboardType="phone-pad"
+              />
+            </View>
+
+
+            <View style={styles.inputContainer}>
+              <BadgeCheck size={20} color="#757575" style={styles.inputIcon} />
+
+              <TextInput
+                style={styles.input}
+                placeholder="CNIC"
+                value={cnic}
+                onChangeText={setCnic}
+                keyboardType="numeric"
+              />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <MapPin size={20} color="#757575" style={styles.inputIcon} />
+
+              <TextInput
+                style={styles.input}
+                placeholder="Home Address"
+                value={address}
+                onChangeText={setAddress}
+
+              />
+            </View>
+
+            <View style={styles.inputContainer}>
+              <Building size={20} color="#757575" style={styles.inputIcon} />
+
+              <TextInput
+                style={styles.input}
+                placeholder="Department"
+                value={department}
+                onChangeText={setDepartment}
+
               />
             </View>
 
@@ -104,8 +203,8 @@ export default function RegisterScreen() {
               />
             </View>
 
-            <TouchableOpacity 
-              style={styles.button} 
+            <TouchableOpacity
+              style={styles.button}
               onPress={handleRegister}
               disabled={isLoading}
             >
@@ -215,4 +314,38 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 4,
   },
+  imagePicker: {
+    alignSelf: 'center',
+    marginBottom: 24,
+    width: '100%',
+  },
+
+  imagePreview: {
+    width: '100%',
+    height: 300,
+    borderRadius: 12,
+    resizeMode: 'cover',
+    borderWidth: 1,
+    borderColor: '#CCC',
+  },
+
+  imagePlaceholder: {
+    width: '100%',
+    height: 150,
+    backgroundColor: '#F0F0F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CCC',
+  },
+  removeImg:{
+    color: '#FF3B30',
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'right',
+    marginBottom: 8,
+  }
+
+
 });

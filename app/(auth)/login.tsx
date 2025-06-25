@@ -52,7 +52,7 @@ export default function LoginScreen() {
               style={styles.logo}
               contentFit="cover"
             />
-            <Text style={styles.title}>RideZen</Text>
+            <Text style={styles.title}>HerDrive</Text>
             <Text style={styles.subtitle}>Welcome back! Sign in to continue</Text>
           </View>
 
