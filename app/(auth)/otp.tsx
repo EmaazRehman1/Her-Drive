@@ -6,141 +6,23 @@ import { set } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 import * as SecureStore from 'expo-secure-store';
 const Otp = () => {
-  const [email, setEmail] = useState('');
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [otp, setOtp] = useState('');
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [email, setEmail] = useState<any>('');
+  const [showOtpModal, setShowOtpModal] = useState<any>(false);
+  const [otp, setOtp] = useState<any>('');
+  const [error, setError] = useState<any>('');
+  const [isLoading, setIsLoading] = useState<any>(false);
   const router = useRouter();
- const [isVerifying, setIsVerifying] = useState(false);
-const [token,setToken] = useState('');
+ const [isVerifying, setIsVerifying] = useState<any>(false);
+const [token,setToken] = useState<any>('');
 const {sendOtp,verifyOtp} = useAuth();
-//   const handleEmailSubmit = async() => {
-//     if (email.includes('@')) {
-//       try{
-//         setIsLoading(true);
-//         // const response=await fetch('https://herdrive.vercel.app/api/otp/sendOTP', {
-//         //   method: 'POST',
-//         //     headers: {
-//         //         'Content-Type': 'application/json',
-//         //     },
-//         //     body: JSON.stringify({ email }),
-//         // });
-//         const response =await sendOtp(email);
-//         // const data = await response.json();
-//         // if (!response.ok) {
-//         //   throw new Error(data.message || 'Failed to send OTP');
-//         // }
-//         console.log('OTP sent successfully:', data);
 
-//       }catch(e){
-//         console.error('Error sending OTP:', e);
-//       }finally{
-//         setIsLoading(false);
-//       }
-//       setShowOtpModal(true);
-//       setError('');
-//     } else {
-//       setError('Please enter a valid email');
-//       setEmail('');
-//     }
-//   };
-
-
-//  const handleVerifyOtp = async () => {
-//     if (otp.length !== 4) {
-//       setError('Please enter a valid 4-digit OTP');
-//       return;
-//     }
-
-//     setIsVerifying(true);
-//     setError('');
-
-//     try {
-//       const response = await fetch('https://herdrive.vercel.app/api/otp/validateOTP', {
-//         method: 'POST',
-//         headers: {
-//           'Content-Type': 'application/json',
-//         },
-//         body: JSON.stringify({ email, otp }),
-//       });
-
-//       const data = await response.json();
-
-//       if (!response.ok) {
-//         throw new Error(data.message || 'OTP verification failed');
-//       }
-//       setToken(data.accessToken);
-//       // If verification is successful, navigate to role selection
-//       router.push('/(auth)/register');
-//       setShowOtpModal(false);
-//     } catch (err: any) {
-//       setError(err.message || 'Error verifying OTP');
-//       console.error('Error verifying OTP:', err);
-//     } finally {
-//       setIsVerifying(false);
-//     }
-//   };
-
-// const handleEmailSubmit = async () => {
-//   if (email.includes('@')) {
-//     try {
-//       setIsLoading(true);
-//       await sendOtp(email);
-//       console.log('OTP sent successfully');
-//       setShowOtpModal(true);
-//       setError('');
-//     } catch (e: any) {
-//       console.error('Error sending OTP:', e);
-//       setError(e.message || 'Failed to send OTP');
-//     } finally {
-//       setIsLoading(false);
-//     //   setEmail(''); 
-//       setError('');
-//     }
-//   } else {
-//     setError('Please enter a valid email');
-//     setEmail('');
-//   }
-// };
-// const handleEmailSubmit = async () => {
-//     setIsLoading(true);
-//     // setError(null);
-
-//     try {
-//       const response = await fetch('https://herdrive.vercel.app/api/auth/sendOTP', {
-//         method: 'POST',
-//         headers: {
-//           'Content-Type': 'application/json',
-//         },
-//         body: JSON.stringify({ email }),
-//       });
-      
-//       const data = await response.json();
-//       console.log('OTP Send Response:', data);
-//       if (!response.ok || !data.Status) {
-//         throw new Error(data.Message || 'Failed to send OTP');
-//       }
-//         setShowOtpModal(true);
-
-//     //   console.log('OTP sent successfully:', data);
-//     //   setOtpSent(true);
-//       // Store email temporarily for verification step
-//       // await SecureStore.setItemAsync('pendingEmail', email);
-//     } catch (err: any) {
-//       setError(err.message || 'Failed to send OTP');
-//       throw err;
-//     } finally {
-//       setIsLoading(false);
-//     }
-//   };
 
 const handleEmailSubmit = async () => {
   setIsLoading(true);
   setError('');
 
   try {
-    const response = await fetch('https://herdrive.vercel.app/api/auth/sendOTP', {
+    const response = await fetch('https://herdrive.vercel.app/api/otp/sendOTP', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -170,6 +52,7 @@ const handleEmailSubmit = async () => {
     }
 
     setShowOtpModal(true);
+
   } catch (err: any) {
     console.error('Error sending OTP:', err);
     setError(err.message || 'Failed to send OTP');
@@ -184,7 +67,7 @@ const handleEmailSubmit = async () => {
     //   setError(null);
   
       try {
-        const response = await fetch('https://herdrive.vercel.app/api/auth/validateOTP', {
+        const response = await fetch('https://herdrive.vercel.app/api/otp/validateOTP', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
