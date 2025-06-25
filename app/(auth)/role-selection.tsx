@@ -1,11 +1,14 @@
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
-import { Car, User, ShieldCheck } from 'lucide-react-native';
+import { Car, User, ShieldCheck, ArrowLeft } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocalSearchParams } from 'expo-router';
+import * as SecureStore from 'expo-secure-store';
+import { useState } from 'react';
+import { ActivityIndicator } from 'react-native';
 type RegistrationData = {
   name: string;
   email: string;
@@ -17,46 +20,79 @@ type RegistrationData = {
 export default function RoleSelectionScreen() {
   const router = useRouter();
   const { setUserRole } = useAuth();
-   const { userData } = useLocalSearchParams();
-    const {register } = useAuth();      
+  const { userData } = useLocalSearchParams();
+  const { register } = useAuth();
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleRoleSelection =async (role: 'passenger' | 'driver' | 'admin') => {
-    setUserRole(role);
+  const handleRoleSelection = async (role: 'passenger' | 'driver' | 'admin') => {
     try {
-    setIsLoading(true);
-    
-    // Create a new combined object explicitly
-    const registrationData = {
-      name: userData.name,
-      email: userData.email,
-      phone: userData.phone,
-      cnic: userData.cnic,
-      password: userData.password,
-      role: role
-    };
 
-    await register(registrationData);
-    
-  } catch (e: any) {
-    setError(e.message || 'Registration failed');
-  } finally {
-    setIsLoading(false);
-  }
-    
-    // switch (role) {
-    //   case 'passenger':
-    //     router.replace('/(passenger)/');
-    //     break;
-    //   case 'driver':
-    //     router.replace('/(driver)/');
-    //     break;
-    //   case 'admin':
-    //     router.replace('/(admin)/');
-    //     break;
-    // }
+      setIsLoading(true);
+      setUserRole(role);
+      console.log(userData)
+      // Parse the userData if it's a string
+      const userDataObj = typeof userData === 'string' ? JSON.parse(userData) : userData;
+
+      const registrationData = {
+        username: userDataObj.name,
+        email: userDataObj.email,
+        phone: userDataObj.phone,
+        cnic: userDataObj.cnic,
+        password: userDataObj.password,
+        role: role, // Make sure the role is included here
+      };
+
+      const verificationToken = await SecureStore.getItemAsync('verificationToken');
+      if (!verificationToken) {
+        throw new Error('Verification token not found');
+      }
+
+      console.log(verificationToken)
+      const response = await fetch('https://herdrive.vercel.app/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          token: `Bearer ${verificationToken}`,
+        },
+        body: JSON.stringify(registrationData),
+      });
+
+      const data = await response.json();
+      console.log('Registration Response:', data);
+
+      if (!response.ok || !data.Status) {
+        throw new Error(data.Message || 'Registration failed');
+      }
+
+      if (data.accessToken) {
+        await SecureStore.setItemAsync('accessToken', data.accessToken);
+      }
+
+      // Navigate to respective dashboard based on role
+      const routes = {
+        passenger: '/(passenger)/',
+        driver: '/(driver)/',
+        admin: '/(admin)/',
+      };
+
+      router.replace(routes[role]);
+    } catch (e: any) {
+      setError(e.message);
+      console.error('Registration error:', e);
+    } finally {
+      setIsLoading(false);
+    }
   };
+
+  if (isLoading) {
+    return (
+      <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#147EFB" />
+        <Text style={styles.loadingText}>Setting up your account...</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <ScrollView style={styles.container}>
@@ -65,9 +101,51 @@ export default function RoleSelectionScreen() {
         <Text style={styles.title}>Choose Your Role</Text>
         <Text style={styles.subtitle}>Select how you want to use RideZen</Text>
 
+        {error && (
+          <View style={{
+            alignItems: 'center',
+            marginVertical: 20,
+            paddingHorizontal: 16
+          }}>
+            {/* Error Message */}
+            <Text style={{
+              color: 'red',
+              fontWeight: 'bold',
+              fontSize: 16,
+              textAlign: 'center',
+              width: '100%',
+              marginBottom: 20
+            }}>
+              {error}
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => router.replace('/login')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                padding: 12,
+                borderRadius: 8,
+                backgroundColor: '#F5F5F5'
+              }}
+              activeOpacity={0.7}
+            >
+              <ArrowLeft size={20} color="#147EFB" strokeWidth={2.5} />
+              <Text style={{
+                color: '#147EFB',
+                fontWeight: '600',
+                marginLeft: 8,
+                fontSize: 15
+              }}>
+                Go Back
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.rolesContainer}>
           {/* Passenger Role Card */}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.roleCard}
             onPress={() => handleRoleSelection('passenger')}
           >
@@ -81,7 +159,7 @@ export default function RoleSelectionScreen() {
           </TouchableOpacity>
 
           {/* Driver Role Card */}
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.roleCard}
             onPress={() => handleRoleSelection('driver')}
           >
@@ -115,6 +193,7 @@ export default function RoleSelectionScreen() {
         style={styles.backgroundImage}
         contentFit="cover"
       />
+
     </ScrollView>
   );
 }
@@ -123,7 +202,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    marginTop:10,
+    marginTop: 10,
   },
   backgroundImage: {
     position: 'absolute',
@@ -150,7 +229,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#757575',
     textAlign: 'center',
-    marginBottom: 40,
+    // marginBottom: 40,
   },
   rolesContainer: {
     gap: 16,
@@ -183,5 +262,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#757575',
     lineHeight: 20,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#212121',
   },
 });

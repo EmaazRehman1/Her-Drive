@@ -14,6 +14,7 @@ import { Mail, Lock, User, ArrowRight, Phone, BadgeCheck, MapPin, Building, User
 import { useAuth } from '@/hooks/useAuth';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import * as SecureStore from 'expo-secure-store';
 import * as ImagePicker from 'expo-image-picker';
 import { Image } from 'react-native';
 import { Picker } from '@react-native-picker/picker';
@@ -22,7 +23,7 @@ import { Picker } from '@react-native-picker/picker';
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  // const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [cnic, setCnic] = useState('');
@@ -37,7 +38,7 @@ export default function RegisterScreen() {
   const [data,setData] = useState({});
 
 const handleRegister = async () => {
-    if (!name || !email || !password || !confirmPassword || !cnic || !phoneNumber) {
+    if (!name || !password || !confirmPassword || !cnic || !phoneNumber) {
       setError('Please fill in all fields');
       return;
     }
@@ -46,16 +47,14 @@ const handleRegister = async () => {
       setError('Passwords do not match');
       return;
     }
-    
+    const email = await SecureStore.getItemAsync('userEmail');
     const newUser = {
       name,
       email,
       password,
       cnic,
       phoneNumber,
-      department,
       role,
-      address,
     };
     
     setData(newUser);
@@ -160,7 +159,7 @@ const handleRegister = async () => {
               />
             </View> */}
 
-            <View style={styles.inputContainer}>
+            {/* <View style={styles.inputContainer}>
               <Building size={20} color="#757575" style={styles.inputIcon} />
 
               <TextInput
@@ -170,9 +169,9 @@ const handleRegister = async () => {
                 onChangeText={setDepartment}
 
               />
-            </View>
+            </View> */}
 
-            <View style={styles.inputContainer}>
+            {/* <View style={styles.inputContainer}>
               <Mail size={20} color="#757575" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
@@ -182,7 +181,7 @@ const handleRegister = async () => {
                 autoCapitalize="none"
                 keyboardType="email-address"
               />
-            </View>
+            </View> */}
 
             <View style={styles.inputContainer}>
               <Lock size={20} color="#757575" style={styles.inputIcon} />

@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { set } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 import * as SecureStore from 'expo-secure-store';
+
 const Otp = () => {
   const [email, setEmail] = useState<any>('');
   const [showOtpModal, setShowOtpModal] = useState<any>(false);
@@ -20,7 +21,11 @@ const {sendOtp,verifyOtp} = useAuth();
 const handleEmailSubmit = async () => {
   setIsLoading(true);
   setError('');
-
+  if (!email) {
+    setError('Please enter your email');
+    setIsLoading(false);
+    return;
+  }
   try {
     const response = await fetch('https://herdrive.vercel.app/api/otp/sendOTP', {
       method: 'POST',
@@ -64,7 +69,6 @@ const handleEmailSubmit = async () => {
 
    const Verify = async () => {
       setIsLoading(true);
-    //   setError(null);
     console.log(otp)
     console.log(email)
       try {
@@ -82,13 +86,10 @@ const handleEmailSubmit = async () => {
         if (!response.ok || !data.Status) {
           throw new Error(data.Message || 'OTP verification failed');
         }
-        // data.accessToken
           await SecureStore.setItemAsync('verificationToken', data.accessToken);
-        // setOtpVerified(true);
-        // Store verification token temporarily for registration step
-        // if (data.accessToken) {
-        //   await SecureStore.setItemAsync('verificationToken', data.accessToken);
-        // }
+          await SecureStore.setItemAsync('userEmail', email);
+          router.replace('/register')
+
       } catch (err: any) {
         setError(err.message || 'OTP verification failed');
         throw err;
@@ -97,30 +98,15 @@ const handleEmailSubmit = async () => {
       }
     };
 
-
-// const handleOtpSubmit = async () => {
-//   try {
-//     setIsLoading(true);
-//     await verifyOtp(email, otp);
-//     console.log('OTP verified successfully');
-//     setError('');
- 
-//   } catch (e: any) {
-//     console.error('Error verifying OTP:', e);
-//     setError(e.message || 'Invalid OTP');
-//   } finally {
-//     setIsLoading(false);
-//   }
-// };
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        {/* <Image 
-          source={require('./assets/herdrive-logo.png')} // Replace with your actual logo path
+        <Image 
+          source={{uri:'https://images.pexels.com/photos/1178448/pexels-photo-1178448.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2'}} // Replace with your actual logo path
           style={styles.logo}
-        /> */}
+        />
         <Text style={styles.headerText}>Register to HerDrive</Text>
-        <Text style={styles.subHeader}>Your safety is our priority</Text>
+        <Text style={styles.subHeader}>Your safety is our priority.</Text>        
       </View>
 
       <View style={styles.formContainer}>
@@ -180,15 +166,21 @@ const handleEmailSubmit = async () => {
               textInputStyle={styles.otpInput}
             />
             
-            <TouchableOpacity style={styles.resendLink}>
+            {/* <TouchableOpacity style={styles.resendLink}>
               <Text style={styles.resendText}>Didn't receive code? Resend</Text>
-            </TouchableOpacity>
-            
+            </TouchableOpacity> */}
+            {error && (
+              <Text style={styles.errorText}>{error}</Text>
+            )}
             <TouchableOpacity 
               style={[styles.primaryButton, styles.verifyButton]}
               onPress={Verify}
             >
-              <Text style={styles.buttonText}>Verify & Continue</Text>
+              { isLoading ? (
+                <Text style={styles.buttonText}>Verifying...</Text>
+              ):(
+                <Text style={styles.buttonText}>Verify</Text>
+              )}
             </TouchableOpacity>
           </View>
         </View>
@@ -202,18 +194,20 @@ export default Otp;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff'
+    backgroundColor: '#fff',
   },
   header: {
     alignItems: 'center',
     paddingTop: 50,
     paddingBottom: 30,
-    backgroundColor: '#FFF5F7'
+    backgroundColor: '#D6EBFF'
   },
   logo: {
     width: 100,
     height: 100,
-    marginBottom: 15
+    marginBottom: 15,
+    borderRadius: 50,
+
   },
   headerText: {
     fontSize: 24,
@@ -313,5 +307,5 @@ const styles = StyleSheet.create({
   resendText: {
     color: '#147EFB',
     fontSize: 14
-  }
+  },
 });

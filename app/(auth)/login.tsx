@@ -9,6 +9,7 @@ import {
   Platform,
   ScrollView
 } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { Link, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { Mail, Lock, ArrowRight } from 'lucide-react-native';
@@ -21,6 +22,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const { login, isLoading } = useAuth();
+  const [loading,setLoading]=useState(false);
   const router = useRouter();
 
   const handleLogin = async () => {
@@ -28,13 +30,33 @@ export default function LoginScreen() {
       setError('Please fill in all fields');
       return;
     }
-    
     setError('');
     try {
-      await login(email, password);
-      // router.replace('/(auth)/role-selection');
-    } catch (err) {
-      setError('Invalid email or password');
+      setLoading(true);
+      const response= await fetch('https://herdrive.vercel.app/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json();
+      console.log('Login Response:', data);
+      if (!response.ok || !data.Status) {
+        throw new Error(data.Message || 'Login failed');
+      }
+      await SecureStore.setItemAsync('token', data.accessToken);
+      if(data.role === 'admin') {
+        router.push('/(admin)/');
+      } else if(data.role === 'driver') {
+        router.push('/(driver)/');
+      } else {
+        router.push('/(passenger)/');
+      }
+    } catch (err:any) {
+      setError(err.message || 'Login failed');
+    }finally{
+      setLoading(false);
     }
   };
 
@@ -94,7 +116,11 @@ export default function LoginScreen() {
               onPress={handleLogin}
               disabled={isLoading}
             >
-              <Text style={styles.buttonText}>Sign In</Text>
+              {loading ?(
+                <Text style={styles.buttonText}>Signing In...</Text>
+              ):(
+                <Text style={styles.buttonText}>Sign In</Text>
+              )}
               <ArrowRight size={20} color="#FFF" />
             </TouchableOpacity>
           </View>
