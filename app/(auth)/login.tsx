@@ -1,329 +1,325 @@
 import { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  TextInput, 
+  TouchableOpacity, 
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
-  Switch,
-  Alert,
-  Image,
-  ActivityIndicator
+  Modal,
+  Pressable
 } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { Link, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import { Mail, Lock, ArrowRight, ChevronLeft } from 'lucide-react-native';
+import { useAuth } from '@/hooks/useAuth';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import {
-  User,
-  CreditCard,
-  Settings,
-  Shield,
-  MessageSquare,
-  HelpCircle,
-  LogOut,
-  ChevronRight,
-  Star,
-  Car,
-  Users,
-  ShieldCheck
-} from 'lucide-react-native';
-import { useAuth } from '@/hooks/useAuth';
-import { Link, useRouter } from 'expo-router';
-import * as SecureStore from 'expo-secure-store';
 
-
-export default function ProfileScreen() {
-  const [notifications, setNotifications] = useState(true);
-  const [darkMode, setDarkMode] = useState(false);
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+export default function LoginScreen() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [showOtpScreen, setShowOtpScreen] = useState(false);
+  const [showPasswordScreen, setShowPasswordScreen] = useState(false);
   const router = useRouter();
-  
 
-  const { logout, getStoredUser } = useAuth();
-
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const userData:any = await SecureStore.getItemAsync("user");
-        setUser(JSON.parse(userData));
-      } catch (error) {
-        console.error('Failed to fetch user:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUser();
-  }, []);
-
-  const handleLogout = () => {
-    Alert.alert('Logout', 'Are you sure you want to logout?', [
-      {
-        text: 'Cancel',
-        style: 'cancel',
-      },
-      {
-        text: 'Logout',
-        onPress: () => logout(),
-        style: 'destructive',
-      },
-    ]);
-  };
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#147EFB" />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (!user) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Profile</Text>
-        </View>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>Failed to load user data</Text>
-          <TouchableOpacity 
-            style={styles.retryButton} 
-            onPress={() => router.replace('/(auth)/login')}
-          >
-            <Text style={styles.retryButtonText}>Sign In</Text>
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const renderRoleBadge = () => {
-    let icon, color, text;
-    
-    switch(user.role) {
-      case 'admin':
-        icon = <ShieldCheck size={16} color="#FFFFFF" />;
-        color = '#FF3B30';
-        text = 'Admin';
-        break;
-      case 'driver':
-        icon = <Car size={16} color="#FFFFFF" />;
-        color = '#147EFB';
-        text = 'Driver';
-        break;
-      default: // passenger
-        icon = <Users size={16} color="#FFFFFF" />;
-        color = '#34C759';
-        text = 'Passenger';
+  const handleEmailSubmit = async () => {
+    setIsLoading(true);
+    setError('');
+    if (!email) {
+      setError('Please enter your email');
+      setIsLoading(false);
+      return;
     }
+    try {
+      const response = await fetch('https://herdrive.vercel.app/api/otp/sendOTP', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email }),
+      });
 
-    return (
-      <View style={[styles.roleBadge, { backgroundColor: color }]}>
-        {icon}
-        <Text style={styles.roleBadgeText}>{text}</Text>
-      </View>
-    );
+      if (!response.ok) {
+        let errorData;
+        try {
+          errorData = await response.json();
+        } catch (jsonError) {
+          const text = await response.text();
+          throw new Error(text || 'Failed to send OTP');
+        }
+        throw new Error(errorData.Message || 'Failed to send OTP');
+      }
+
+      const data = await response.json();
+      console.log('OTP Send Response:', data);
+      
+      if (!data.Status) {
+        throw new Error(data.Message || 'Failed to send OTP');
+      }
+
+      setShowOtpScreen(true);
+
+    } catch (err: any) {
+      console.error('Error sending OTP:', err);
+      setError(err.message || 'Failed to send OTP');
+    } finally {
+      setIsLoading(false);
+    }
   };
+
+  const handleOtpVerify = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('https://herdrive.vercel.app/api/otp/validateOTP', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, otp: Number(otp) }),
+      });
+
+      const data = await response.json();
+      await SecureStore.setItemAsync("otpToken",data.accessToken)
+      console.log('OTP Verification Response:', data);
+
+      if (!response.ok || !data.Status) {
+        throw new Error(data.Message || 'OTP verification failed');
+      }
+
+      setShowOtpScreen(false);
+      setShowPasswordScreen(true);
+
+    } catch (err: any) {
+      setError(err.message || 'OTP verification failed');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLogin = async () => {
+    if (!password) {
+      setError('Please enter your password');
+      return;
+    }
+    setError('');
+    try {
+      setIsLoading(true);
+      const otpToken = await SecureStore.getItemAsync("otpToken")
+      const response = await fetch('https://herdrive.vercel.app/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          "token":`Bearer ${otpToken}`
+
+        },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json();
+      console.log('Login Response:', data);
+      if (!response.ok || !data.Status) {
+        throw new Error(data.Message || 'Login failed');
+      }
+      await SecureStore.setItemAsync('token', data.accessToken);
+      await SecureStore.setItemAsync('user', JSON.stringify(data.data));
+      if(data.data.role === 'admin') {
+        router.push('/(admin)');
+      } else if(data.data.role === 'driver') {
+        router.push('/(driver)');
+      } else {
+        router.push('/(passenger)');
+      }
+    } catch (err:any) {
+      setError(err.message || 'Login failed');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const goBackToEmail = () => {
+    setShowOtpScreen(false);
+    setShowPasswordScreen(false);
+    setError('');
+  };
+
+  const goBackToOtp = () => {
+    setShowPasswordScreen(false);
+    setShowOtpScreen(true);
+    setError('');
+  };
+
+ useEffect(() => {
+  const checkUserAndRedirect = async () => {
+    try {
+      const userData = await SecureStore.getItemAsync("user");
+      if (userData) {
+        const user = JSON.parse(userData);
+        if (user?.role) {
+          router.push(`/(${user.role})`);
+        }
+      }
+    } catch (error) {
+      console.error("Error retrieving user data:", error);
+    }
+  };
+
+  checkUserAndRedirect();
+}, [router]);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container}>
       <StatusBar style="dark" />
-
-      <View style={styles.header}>
-        <Text style={styles.title}>Profile</Text>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.profileSection}>
-          <Image
-            source={{
-              uri: user.photoURL || 'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg?auto=compress&cs=tinysrgb&w=600',
-            }}
-            style={styles.profileImage}
-          />
-          <View style={styles.profileInfo}>
-            <View style={styles.nameAndBadge}>
-              <Text style={styles.profileName}>
-                {user.username || 'User'}
-              </Text>
-              {renderRoleBadge()}
-            </View>
-            <Text style={styles.profileEmail}>{user.email}</Text>
-            {user.role === 'driver' && (
-              <View style={styles.ratingContainer}>
-                <Text style={styles.ratingLabel}>Your Rating:</Text>
-                <View style={styles.starsContainer}>
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <Star
-                      key={star}
-                      size={16}
-                      color={star <= (user.rating || 4.8) ? '#FFCC00' : '#E0E0E0'}
-                      fill={star <= (user.rating || 4.8) ? '#FFCC00' : 'transparent'}
-                    />
-                  ))}
-                </View>
-                <Text style={styles.ratingValue}>{user.rating?.toFixed(1) || '4.8'}</Text>
-              </View>
-            )}
-          </View>
-          <Link href="/profile/edit" asChild>
-            <TouchableOpacity style={styles.editButton}>
-              <Text style={styles.editButtonText}>Edit</Text>
-            </TouchableOpacity>
-          </Link>
-        </View>
-
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Account</Text>
-
-          <Link href="/profile/personal-info" asChild>
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <User size={20} color="#147EFB" />
-              </View>
-              <Text style={styles.menuText}>Personal Information</Text>
-              <ChevronRight size={20} color="#9E9E9E" />
-            </TouchableOpacity>
-          </Link>
-
-          <Link href="/profile/payment" asChild>
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <CreditCard size={20} color="#FFCC00" />
-              </View>
-              <Text style={styles.menuText}>Payment Methods</Text>
-              <ChevronRight size={20} color="#9E9E9E" />
-            </TouchableOpacity>
-          </Link>
-
-          <Link href="/profile/security" asChild>
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <Shield size={20} color="#34C759" />
-              </View>
-              <Text style={styles.menuText}>Security</Text>
-              <ChevronRight size={20} color="#9E9E9E" />
-            </TouchableOpacity>
-          </Link>
-        </View>
-
-        {user.role === 'driver' && (
-          <View style={styles.sectionContainer}>
-            <Text style={styles.sectionTitle}>Driver</Text>
-            
-            <Link href="/driver/vehicle" asChild>
-              <TouchableOpacity style={styles.menuItem}>
-                <View style={styles.menuIconContainer}>
-                  <Car size={20} color="#757575" />
-                </View>
-                <Text style={styles.menuText}>Vehicle Information</Text>
-                <ChevronRight size={20} color="#9E9E9E" />
-              </TouchableOpacity>
-            </Link>
-
-            <Link href="/driver/earnings" asChild>
-              <TouchableOpacity style={styles.menuItem}>
-                <View style={styles.menuIconContainer}>
-                  <CreditCard size={20} color="#34C759" />
-                </View>
-                <Text style={styles.menuText}>Earnings</Text>
-                <ChevronRight size={20} color="#9E9E9E" />
-              </TouchableOpacity>
-            </Link>
-          </View>
-        )}
-
-        {user.role === 'admin' && (
-          <View style={styles.sectionContainer}>
-            <Text style={styles.sectionTitle}>Admin</Text>
-            
-            <Link href="/admin/dashboard" asChild>
-              <TouchableOpacity style={styles.menuItem}>
-                <View style={styles.menuIconContainer}>
-                  <ShieldCheck size={20} color="#FF3B30" />
-                </View>
-                <Text style={styles.menuText}>Admin Dashboard</Text>
-                <ChevronRight size={20} color="#9E9E9E" />
-              </TouchableOpacity>
-            </Link>
-
-            <Link href="/admin/users" asChild>
-              <TouchableOpacity style={styles.menuItem}>
-                <View style={styles.menuIconContainer}>
-                  <Users size={20} color="#147EFB" />
-                </View>
-                <Text style={styles.menuText}>Manage Users</Text>
-                <ChevronRight size={20} color="#9E9E9E" />
-              </TouchableOpacity>
-            </Link>
-          </View>
-        )}
-
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Preferences</Text>
-
-          <View style={styles.menuItem}>
-            <View style={styles.menuIconContainer}>
-              <MessageSquare size={20} color="#FF9500" />
-            </View>
-            <Text style={styles.menuText}>Notifications</Text>
-            <Switch
-              trackColor={{ false: '#E0E0E0', true: '#34C759' }}
-              thumbColor={'#FFFFFF'}
-              ios_backgroundColor="#E0E0E0"
-              onValueChange={() => setNotifications(!notifications)}
-              value={notifications}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardAvoid}
+      >
+        <ScrollView contentContainerStyle={styles.scrollContainer}>
+          <View style={styles.header}>
+            <Image
+              source={{ uri: 'https://images.pexels.com/photos/68629/pexels-photo-68629.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }}
+              style={styles.logo}
+              contentFit="cover"
             />
+            <Text style={styles.title}>HerDrive</Text>
+            <Text style={styles.subtitle}>
+              {showOtpScreen ? 'Enter the OTP sent to your email' : 
+               showPasswordScreen ? 'Enter your password' : 
+               'Welcome back! Sign in to continue'}
+            </Text>
           </View>
 
-          <View style={styles.menuItem}>
-            <View style={styles.menuIconContainer}>
-              <Settings size={20} color="#757575" />
+          {!showOtpScreen && !showPasswordScreen ? (
+            <View style={styles.form}>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              
+              <View style={styles.inputContainer}>
+                <Mail size={20} color="#757575" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Email"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                />
+              </View>
+
+              <TouchableOpacity 
+                style={styles.button} 
+                onPress={handleEmailSubmit}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <Text style={styles.buttonText}>Sending OTP...</Text>
+                ) : (
+                  <Text style={styles.buttonText}>Continue</Text>
+                )}
+                <ArrowRight size={20} color="#FFF" />
+              </TouchableOpacity>
             </View>
-            <Text style={styles.menuText}>Dark Mode</Text>
-            <Switch
-              trackColor={{ false: '#E0E0E0', true: '#34C759' }}
-              thumbColor={'#FFFFFF'}
-              ios_backgroundColor="#E0E0E0"
-              onValueChange={() => setDarkMode(!darkMode)}
-              value={darkMode}
-            />
-          </View>
-        </View>
-
-        <View style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle}>Support</Text>
-
-          <Link href="/support/help" asChild>
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <HelpCircle size={20} color="#147EFB" />
+          ) : showOtpScreen ? (
+            <View style={styles.form}>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={[styles.input, {textAlign: 'center', letterSpacing: 8}]}
+                  placeholder="Enter OTP"
+                  value={otp}
+                  onChangeText={setOtp}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                />
               </View>
-              <Text style={styles.menuText}>Help Center</Text>
-              <ChevronRight size={20} color="#9E9E9E" />
-            </TouchableOpacity>
-          </Link>
 
-          <Link href="/support/contact" asChild>
-            <TouchableOpacity style={styles.menuItem}>
-              <View style={styles.menuIconContainer}>
-                <MessageSquare size={20} color="#FFCC00" />
+              <View style={styles.rowButtons}>
+                <TouchableOpacity 
+                  style={[styles.button, styles.backButton]} 
+                  onPress={goBackToEmail}
+                >
+                  <ChevronLeft size={20} color="#147EFB" />
+                  <Text style={[styles.buttonText, {color: '#147EFB'}]}>Back</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={[styles.button, {flex: 1}]} 
+                  onPress={handleOtpVerify}
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <Text style={styles.buttonText}>Verifying...</Text>
+                  ) : (
+                    <Text style={styles.buttonText}>Verify OTP</Text>
+                  )}
+                  <ArrowRight size={20} color="#FFF" />
+                </TouchableOpacity>
               </View>
-              <Text style={styles.menuText}>Contact Support</Text>
-              <ChevronRight size={20} color="#9E9E9E" />
-            </TouchableOpacity>
-          </Link>
-        </View>
+            </View>
+          ) : (
+            <View style={styles.form}>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+              
+              <View style={styles.inputContainer}>
+                <Lock size={20} color="#757575" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                />
+              </View>
 
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <LogOut size={20} color="#FF3B30" />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.forgotPassword} 
+                onPress={() => router.push('/(auth)/forgot-password')}
+              >
+                <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+              </TouchableOpacity>
 
-        <Text style={styles.version}>RideZen v1.0.0</Text>
-      </ScrollView>
+              <View style={styles.rowButtons}>
+                <TouchableOpacity 
+                  style={[styles.button, styles.backButton]} 
+                  onPress={goBackToOtp}
+                >
+                  <ChevronLeft size={20} color="#147EFB" />
+                  <Text style={[styles.buttonText, {color: '#147EFB'}]}>Back</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity 
+                  style={[styles.button, {flex: 1}]} 
+                  onPress={handleLogin}
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <Text style={styles.buttonText}>Signing In...</Text>
+                  ) : (
+                    <Text style={styles.buttonText}>Sign In</Text>
+                  )}
+                  <ArrowRight size={20} color="#FFF" />
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {!showOtpScreen && !showPasswordScreen && (
+            <View style={styles.footer}>
+              <Text style={styles.footerText}>Don't have an account?</Text>
+              <Link href="/(auth)/otp" asChild>
+                <TouchableOpacity>
+                  <Text style={styles.footerLink}>Sign Up</Text>
+                </TouchableOpacity>
+              </Link>
+            </View>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -333,174 +329,110 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  keyboardAvoid: {
+    flex: 1,
+  },
+  scrollContainer: {
+    flexGrow: 1,
+    padding: 24,
+    justifyContent: 'center',
+  },
   header: {
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
+    alignItems: 'center',
+    marginBottom: 40,
+  },
+  logo: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    marginBottom: 16,
   },
   title: {
-    fontSize: 24,
+    fontSize: 32,
     fontWeight: '700',
-    color: '#212121',
+    color: '#147EFB',
+    marginBottom: 8,
   },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-  },
-  profileSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 24,
-    backgroundColor: '#F8F8F8',
-    borderRadius: 16,
-    padding: 16,
-  },
-  profileImage: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    marginRight: 16,
-  },
-  profileInfo: {
-    flex: 1,
-  },
-  nameAndBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  profileName: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#212121',
-    marginRight: 8,
-  },
-  roleBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  roleBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FFFFFF',
-    marginLeft: 4,
-  },
-  profileEmail: {
-    fontSize: 14,
-    color: '#757575',
-    marginBottom: true ? 8 : 0,
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  ratingLabel: {
-    fontSize: 14,
-    color: '#757575',
-    marginRight: 8,
-  },
-  starsContainer: {
-    flexDirection: 'row',
-    marginRight: 4,
-  },
-  ratingValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#212121',
-  },
-  editButton: {
-    backgroundColor: '#147EFB',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-  },
-  editButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  sectionContainer: {
-    marginBottom: 24,
-    backgroundColor: '#F8F8F8',
-    borderRadius: 16,
-    padding: 16,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#212121',
-    marginBottom: 16,
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F0F0F0',
-  },
-  menuIconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  menuText: {
-    flex: 1,
+  subtitle: {
     fontSize: 16,
-    color: '#212121',
-  },
-  logoutButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 16,
-    marginTop: 8,
-    marginBottom: 16,
-    backgroundColor: '#FFF1F0',
-    borderRadius: 12,
-  },
-  logoutText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#FF3B30',
-    marginLeft: 8,
-  },
-  version: {
+    color: '#757575',
     textAlign: 'center',
-    fontSize: 14,
-    color: '#9E9E9E',
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+  form: {
+    marginBottom: 24,
   },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  errorText: {
-    fontSize: 16,
+  error: {
     color: '#FF3B30',
-    marginBottom: 20,
+    marginBottom: 16,
+    textAlign: 'center',
   },
-  retryButton: {
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+    borderRadius: 12,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+    height: 56,
+    backgroundColor: '#F8F8F8',
+  },
+  inputIcon: {
+    marginRight: 12,
+  },
+  input: {
+    flex: 1,
+    height: '100%',
+    fontSize: 16,
+    color: '#212121',
+  },
+  forgotPassword: {
+    alignSelf: 'flex-end',
+    marginBottom: 24,
+  },
+  forgotPasswordText: {
+    color: '#147EFB',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  button: {
     backgroundColor: '#147EFB',
-    paddingVertical: 12,
+    height: 56,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: 24,
-    borderRadius: 8,
   },
-  retryButtonText: {
+  backButton: {
+    backgroundColor: '#FFF',
+    borderWidth: 1,
+    borderColor: '#147EFB',
+    marginRight: 12,
+  },
+  buttonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '500',
+    fontWeight: '600',
+    marginRight: 8,
+  },
+  rowButtons: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  footerText: {
+    color: '#757575',
+    fontSize: 14,
+  },
+  footerLink: {
+    color: '#147EFB',
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 4,
   },
 });
