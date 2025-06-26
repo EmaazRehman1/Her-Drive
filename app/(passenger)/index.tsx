@@ -55,7 +55,7 @@ export default function HomeScreen() {
   const { location } = useLocation();
   const { nearbyDrivers } = useRideMatching();
   const bottomSheetHeight = useRef(new Animated.Value(0)).current;
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const searchTimeoutRef = useRef<any | null>(null);
 
   const initialRegion = {
     latitude: location?.coords.latitude || 37.78825,
@@ -298,7 +298,7 @@ const handleConfirmRide = async () => {
     setBookingStep(0);
     animateBottomSheet(0);
     
-  } catch (error) {
+  } catch (error:any) {
     console.error('Ride creation error:', error);
     Alert.alert(
       'Error',
@@ -400,7 +400,7 @@ const handleConfirmRide = async () => {
                 style={styles.confirmMapSelectionButton}
                 onPress={confirmMapSelection}
               >
-                <Text style={styles.confirmMapSelectionButtonText}>
+                <Text>
                   Confirm Location
                 </Text>
               </TouchableOpacity>
