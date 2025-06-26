@@ -168,11 +168,11 @@ export default function ProfileScreen() {
               </View>
             )}
           </View>
-          <Link href="/profile/edit" asChild>
+          {/* <Link href="/profile/edit" asChild>
             <TouchableOpacity style={styles.editButton}>
               <Text style={styles.editButtonText}>Edit</Text>
             </TouchableOpacity>
-          </Link>
+          </Link> */}
         </View>
 
         <View style={styles.sectionContainer}>

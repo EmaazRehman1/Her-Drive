@@ -24,7 +24,7 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import { RideRequest } from '@/components/driver/RideRequest';
-
+import * as Location from 'expo-location';
 const INITIAL_REGION = {
   latitude: 37.78825,
   longitude: -122.4324,
@@ -32,20 +32,22 @@ const INITIAL_REGION = {
   longitudeDelta: 0.0421,
 };
 
+import { BASE_URL } from '@/env';
+import * as SecureStore from 'expo-secure-store';
 // Sample ride request data
-const sampleRideRequest = {
-  id: 'ride-123',
-  passengerName: 'Michael Brown',
-  passengerRating: 4.8,
-  passengerPhoto:
-    'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=600',
-  pickupLocation: '123 Market Street, San Francisco',
-  dropoffLocation: 'San Francisco International Airport',
-  estimatedDistance: '18.5 mi',
-  estimatedDuration: '32 min',
-  fare: 42.5,
-  rideType: 'Standard',
-};
+// const sampleRideRequest = {
+//   id: 'ride-123',
+//   passengerName: 'Michael Brown',
+//   passengerRating: 4.8,
+//   passengerPhoto:
+//     'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=600',
+//   pickupLocation: '123 Market Street, San Francisco',
+//   dropoffLocation: 'San Francisco International Airport',
+//   estimatedDistance: '18.5 mi',
+//   estimatedDuration: '32 min',
+//   fare: 42.5,
+//   rideType: 'Standard',
+// };
 
 export default function DriverHomeScreen() {
   const [isOnline, setIsOnline] = useState(false);
@@ -55,6 +57,9 @@ export default function DriverHomeScreen() {
   const bottomSheetHeight = useRef(new Animated.Value(0)).current;
   const requestTimerAnim = useRef(new Animated.Value(1)).current;
   const mapRef = useRef<MapView>(null);
+  const [availableRides, setAvailableRides] = useState([]);
+  const [isFetchingRides, setIsFetchingRides] = useState(false);
+  const [location, setLocation] = useState(null);
 
   useEffect(() => {
     if (isOnline) {
@@ -95,22 +100,71 @@ export default function DriverHomeScreen() {
     requestTimerAnim.setValue(1);
   };
 
-  const handleToggleOnline = () => {
-    setIsOnline(!isOnline);
-    if (!isOnline) {
-      // Coming online
+  // const handleToggleOnline = () => {
+  //   setIsOnline(!isOnline);
+  //   if (!isOnline) {
+  //     // Coming online
+  //   } else {
+  //     // Going offline
+  //     setShowRideRequest(false);
+  //     setActiveRide(null);
+  //     setRideStatus('');
+  //     animateBottomSheet(0);
+  //   }
+  // };
+  useEffect(() => {
+    let intervalId;
+
+    if (isOnline && !activeRide) {
+      // Fetch immediately and then every 10 seconds
+      fetchAvailableRides();
+      intervalId = setInterval(fetchAvailableRides, 10000);
+    }
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [isOnline, activeRide, location]);
+
+
+  const handleToggleOnline = async () => {
+    const newOnlineStatus = !isOnline;
+    setIsOnline(newOnlineStatus);
+
+    if (newOnlineStatus) {
+      // Get current location when going online
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          Alert.alert('Permission denied', 'Location permission is required to find rides');
+          setIsOnline(false);
+          return;
+        }
+
+        const currentLocation = await Location.getCurrentPositionAsync({});
+        setLocation({
+          latitude: currentLocation.coords.latitude,
+          longitude: currentLocation.coords.longitude
+        });
+
+        // Start polling for rides
+        fetchAvailableRides();
+      } catch (error) {
+        console.error('Error getting location:', error);
+        setIsOnline(false);
+      }
     } else {
-      // Going offline
+      // Going offline - cleanup
       setShowRideRequest(false);
       setActiveRide(null);
-      setRideStatus('');
+      setAvailableRides([]);
       animateBottomSheet(0);
     }
   };
 
   const handleAcceptRide = () => {
     setShowRideRequest(false);
-    setActiveRide(sampleRideRequest);
+    // setActiveRide(sampleRideRequest);
     setRideStatus('accepted');
     animateBottomSheet(300);
     resetRequestTimer();
@@ -162,6 +216,44 @@ export default function DriverHomeScreen() {
     );
   };
 
+  const fetchAvailableRides = async () => {
+    if (!isOnline || !location) return;
+
+    setIsFetchingRides(true);
+    try {
+      const token = await SecureStore.getItemAsync('token');
+      const response = await fetch(
+        `${BASE_URL}/ride/available?latitude=${location.latitude}&longitude=${location.longitude}`,
+        {
+          headers: {
+            'token': `Bearer ${token}`
+          }
+        }
+      );
+      console.log('Available Rides Response:', response);
+
+      
+      const data = await response.json();
+      console.log('Available Rides Data:', data);
+      if (!response.ok) {
+        throw new Error('Failed to fetch rides');
+      }
+      setAvailableRides(data);
+
+      // Automatically show the first ride request if available
+      if (data.length > 0 && !activeRide && !showRideRequest) {
+        setShowRideRequest(true);
+        animateBottomSheet(400);
+        startRequestTimer();
+      }
+
+    } catch (error) {
+      console.error('Error fetching rides:', error);
+    } finally {
+      setIsFetchingRides(false);
+    }
+  };
+
   return (
     <View style={styles.container}>
       <StatusBar style="dark" />
@@ -204,7 +296,7 @@ export default function DriverHomeScreen() {
       <Animated.View
         style={[styles.bottomSheet, { height: bottomSheetHeight }]}
       >
-        {showRideRequest && (
+        {/* {showRideRequest && availableRides.length > 0 && (
           <View style={styles.rideRequestContainer}>
             <View style={styles.requestHeader}>
               <Text style={styles.requestTitle}>New Ride Request</Text>
@@ -220,8 +312,9 @@ export default function DriverHomeScreen() {
                 ]}
               />
             </View>
-
-            <RideRequest request={sampleRideRequest} />
+            
+            <RideRequest request={availableRides[0]} />
+           
 
             <View style={styles.requestActions}>
               <TouchableOpacity
@@ -241,8 +334,50 @@ export default function DriverHomeScreen() {
               </TouchableOpacity>
             </View>
           </View>
-        )}
+        )} */}
+        {showRideRequest && (
+          <View style={styles.rideRequestContainer}>
+            <View style={styles.requestHeader}>
+              <Text style={styles.requestTitle}>
+                {availableRides.length > 0 ? 'New Ride Request' : 'No Rides Available'}
+              </Text>
+              {availableRides.length > 0 && (
+                <Animated.View
+                  style={[
+                    styles.requestTimerBar,
+                    {
+                      width: requestTimerAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: ['0%', '100%'],
+                      }),
+                    },
+                  ]}
+                />
+              )}
+            </View>
 
+            <RideRequest request={availableRides[0] || null} />
+
+            {availableRides.length > 0 && (
+              <View style={styles.requestActions}>
+                <TouchableOpacity
+                  style={styles.declineButton}
+                  onPress={handleDeclineRide}
+                >
+                  <X size={24} color="#FF3B30" />
+                  <Text style={styles.declineButtonText}>Decline</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.acceptButton}
+                  onPress={handleAcceptRide}
+                >
+                  <Check size={24} color="#FFFFFF" />
+                  <Text style={styles.acceptButtonText}>Accept</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        )}
         {activeRide && (
           <View style={styles.activeRideContainer}>
             <View style={styles.rideStatusBar}>
@@ -264,8 +399,8 @@ export default function DriverHomeScreen() {
                 style={[
                   styles.rideStatusDot,
                   rideStatus === 'arrived' ||
-                  rideStatus === 'inProgress' ||
-                  rideStatus === 'completed'
+                    rideStatus === 'inProgress' ||
+                    rideStatus === 'completed'
                     ? styles.rideStatusCompleted
                     : {},
                 ]}
@@ -693,5 +828,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginRight: 8,
+  },
+  requestSubtitle: {
+    fontSize: 14,
+    color: '#757575',
+    marginBottom: 8,
   },
 });

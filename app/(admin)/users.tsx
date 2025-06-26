@@ -137,6 +137,7 @@ export default function UsersScreen() {
       });
       
       const data = await response.json();
+      console.log('Fetch Users Response:', data);
       
       if (!response.ok || !data.Status) {
         throw new Error(data.Message || 'Failed to fetch users');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -22,11 +22,13 @@ import {
   ChevronRight,
 } from 'lucide-react-native';
 import { useAuth } from '@/hooks/useAuth';
+import * as SecureStore from 'expo-secure-store';
 
 export default function ProfileScreen() {
   const [notifications, setNotifications] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const { logout } = useAuth();
+  const [user, setUser] = useState({});
 
   const handleLogout = () => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [
@@ -41,6 +43,15 @@ export default function ProfileScreen() {
       },
     ]);
   };
+
+ useEffect(() => {
+     const fetchUserData = async () => {
+       const userdata = await SecureStore.getItemAsync('user');
+       setUser(JSON.parse(userdata || '{}'));
+     };
+ 
+     fetchUserData();
+   }, []);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -59,8 +70,8 @@ export default function ProfileScreen() {
             style={styles.profileImage}
           />
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>Alex Johnson</Text>
-            <Text style={styles.profileEmail}>alex.johnson@example.com</Text>
+            <Text style={styles.profileName}>{user.username}</Text>
+            <Text style={styles.profileEmail}>{user.email}</Text>
             <View style={styles.ratingContainer}>
               <Text style={styles.ratingLabel}>Your Rating:</Text>
               <View style={styles.starsContainer}>
@@ -73,9 +84,9 @@ export default function ProfileScreen() {
               <Text style={styles.ratingValue}>4.8</Text>
             </View>
           </View>
-          <TouchableOpacity style={styles.editButton}>
+          {/* <TouchableOpacity style={styles.editButton}>
             <Text style={styles.editButtonText}>Edit</Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
 
         <View style={styles.sectionContainer}>

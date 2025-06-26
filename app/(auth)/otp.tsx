@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { set } from 'date-fns';
 import { useAuth } from '@/hooks/useAuth';
 import * as SecureStore from 'expo-secure-store';
-
+import { BASE_URL } from '@/env';
 const Otp = () => {
   const [email, setEmail] = useState<any>('');
   const [showOtpModal, setShowOtpModal] = useState<any>(false);
@@ -27,7 +27,7 @@ const handleEmailSubmit = async () => {
     return;
   }
   try {
-    const response = await fetch('https://herdrive.vercel.app/api/otp/sendOTP', {
+    const response = await fetch(`${BASE_URL}/otp/sendOTP`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -68,11 +68,16 @@ const handleEmailSubmit = async () => {
 };
 
    const Verify = async () => {
-      setIsLoading(true);
-    console.log(otp)
+     if(otp.length < 4) {
+       setError('Please enter a valid OTP');
+        return;
+     }
+       console.log(otp)
+       
+       setIsLoading(true);
     console.log(email)
       try {
-        const response = await fetch('https://herdrive.vercel.app/api/otp/validateOTP', {
+        const response = await fetch(`${BASE_URL}/otp/validateOTP`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -160,8 +165,8 @@ const handleEmailSubmit = async () => {
               handleTextChange={setOtp}
               inputCount={4}
               keyboardType="numeric"
-              tintColor="#E94057"
-              offTintColor="#ddd"
+              tintColor="#147EFB"
+              offTintColor="#E0E0E0"
               containerStyle={styles.otpContainer}
               textInputStyle={styles.otpInput}
             />

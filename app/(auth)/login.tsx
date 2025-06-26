@@ -128,6 +128,8 @@ export default function LoginScreen() {
       }
       await SecureStore.setItemAsync('token', data.accessToken);
       await SecureStore.setItemAsync('user', JSON.stringify(data.data));
+      console.log('user',await SecureStore.getItemAsync('user'))
+    console.log('token',await SecureStore.getItemAsync('token'))
       if(data.data.role === 'admin') {
         router.push('/(admin)');
       } else if(data.data.role === 'driver') {

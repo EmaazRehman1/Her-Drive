@@ -13,10 +13,20 @@ interface RideRequestProps {
     estimatedDuration: string;
     fare: number;
     rideType: string;
-  };
+  } | null;
 }
 
 export function RideRequest({ request }: RideRequestProps) {
+
+  if (!request) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Text style={styles.emptyText}>No active ride requests</Text>
+        <Text style={styles.emptySubtext}>New ride requests will appear here</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <View style={styles.passengerInfo}>
@@ -32,7 +42,7 @@ export function RideRequest({ request }: RideRequestProps) {
           </View>
         </View>
       </View>
-      
+
       <View style={styles.tripDetails}>
         <View style={styles.locationContainer}>
           <View style={styles.locationIconContainer}>
@@ -40,9 +50,9 @@ export function RideRequest({ request }: RideRequestProps) {
           </View>
           <Text style={styles.locationText}>{request.pickupLocation}</Text>
         </View>
-        
+
         <View style={styles.locationLine} />
-        
+
         <View style={styles.locationContainer}>
           <View style={styles.locationIconContainer}>
             <View style={[styles.locationDot, { backgroundColor: '#FFCC00' }]} />
@@ -50,24 +60,24 @@ export function RideRequest({ request }: RideRequestProps) {
           <Text style={styles.locationText}>{request.dropoffLocation}</Text>
         </View>
       </View>
-      
+
       <View style={styles.tripMetrics}>
         <View style={styles.tripMetricItem}>
           <Navigation size={16} color="#757575" />
           <Text style={styles.tripMetricText}>{request.estimatedDistance}</Text>
         </View>
-        
+
         <View style={styles.tripMetricItem}>
           <Clock size={16} color="#757575" />
           <Text style={styles.tripMetricText}>{request.estimatedDuration}</Text>
         </View>
-        
+
         <View style={styles.tripMetricItem}>
           <DollarSign size={16} color="#757575" />
           <Text style={styles.tripMetricText}>${request.fare.toFixed(2)}</Text>
         </View>
       </View>
-      
+
       <View style={styles.rideTypeContainer}>
         <Text style={styles.rideTypeText}>{request.rideType}</Text>
       </View>
@@ -176,5 +186,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     color: '#757575',
+  },
+  emptyContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#757575',
+    marginBottom: 4,
+  },
+  emptySubtext: {
+    fontSize: 14,
+    color: '#9E9E9E',
   },
 });

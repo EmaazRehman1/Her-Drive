@@ -31,6 +31,8 @@ import { useRideMatching } from '@/hooks/useRideMatching';
 import { RideOptionCard } from '@/components/passenger/RideOptionCard';
 import { RideBottomSheet } from '@/components/passenger/RideBottomSheet';
 import { decode } from '@mapbox/polyline'; // Add this package
+import { BASE_URL } from '@/env';
+import * as SecureStore from 'expo-secure-store';
 // import { getDirections } from '@/hooks/useDirection';
 
 const { width, height }: any = Dimensions.get('window');
@@ -130,7 +132,7 @@ export default function HomeScreen() {
   const [bookingStep, setBookingStep] = useState(0);
   const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [locationPickerMode, setLocationPickerMode] = useState('start'); // 'start' or 'destination'
-
+  const [user, setUser] = useState(null);
   const mapRef = useRef(null);
   const { estimateFare, selectedRideType, setSelectedRideType } =
     useRideBooking();
@@ -267,6 +269,60 @@ export default function HomeScreen() {
   if (startLocation && destinationLocation) {
     routeCoordinates.push(startLocation, destinationLocation);
   }
+
+  const handleConfirmRide = async () => {
+    const user=JSON.parse(await SecureStore.getItemAsync('user') || '{}');
+    console.log('User Data:', user._id);
+  try {
+    if (!startLocation || !destinationLocation) {
+      Alert.alert('Error', 'Please set both start and destination locations');
+      return;
+    }
+    if(!user._id){
+
+      Alert.alert('Error', 'User not found. Please log in again.');
+      return;
+    }
+
+    const rideData = {
+      passengerId:user._id,
+      source: {
+        coordinates: [startLocation.longitude, startLocation.latitude],
+        address: 'test1' 
+      },
+      destination: {
+        coordinates: [destinationLocation.longitude, destinationLocation.latitude],
+        address: 'test2' 
+      },
+      estimatedFare: '50' ,
+    };
+    console.log('Ride Data:', rideData);
+
+    const token = await SecureStore.getItemAsync('token');
+    console.log('Token:', token);
+    const response = await fetch(`${BASE_URL}/ride`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'token': `Bearer ${token}` 
+      },
+      body: JSON.stringify(rideData)
+    });
+    console.log('Create Ride Response Status:', response);
+
+    const data = await response.json();
+    console.log('Create Ride Response:', data);
+
+    if (response.ok) {
+      Alert.alert('Success', 'Ride request created successfully');
+    } else {
+      Alert.alert('Error', data.message || 'Failed to create ride request');
+    }
+  } catch (error) {
+    console.error('Error creating ride:', error);
+    Alert.alert('Error', 'An error occurred while creating the ride');
+  }
+};
 
   return (
     <View style={styles.container}>
@@ -562,7 +618,7 @@ export default function HomeScreen() {
               />
             </ScrollView>
 
-            <TouchableOpacity style={styles.confirmButton}>
+            <TouchableOpacity style={styles.confirmButton} onPress={handleConfirmRide}>
               <Text style={styles.confirmButtonText}>Confirm Ride</Text>
             </TouchableOpacity>
           </View>

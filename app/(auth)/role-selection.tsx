@@ -9,6 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
+import { BASE_URL } from '@/env';
 type RegistrationData = {
   name: string;
   email: string;
@@ -49,7 +50,7 @@ export default function RoleSelectionScreen() {
       }
 
       console.log(verificationToken)
-      const response = await fetch('https://herdrive.vercel.app/api/auth/register', {
+      const response = await fetch(`${BASE_URL}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -173,7 +174,7 @@ export default function RoleSelectionScreen() {
           </TouchableOpacity>
 
           {/* Admin Role Card */}
-          {/* <TouchableOpacity 
+          <TouchableOpacity 
             style={styles.roleCard}
             onPress={() => handleRoleSelection('admin')}
           >
@@ -184,7 +185,7 @@ export default function RoleSelectionScreen() {
             <Text style={styles.roleDescription}>
               Manage users, monitor rides, and analyze platform data
             </Text>
-          </TouchableOpacity> */}
+          </TouchableOpacity>
         </View>
       </View>
 

@@ -622,6 +622,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     setUser(null);
     setIsAuthenticated(false);
+    await SecureStore.deleteItemAsync('token');
+    await SecureStore.deleteItemAsync('user');
+  
     await storeUser(null);
     router.replace('/(auth)/login');
   };
