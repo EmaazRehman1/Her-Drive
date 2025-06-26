@@ -68,6 +68,9 @@ export default function RoleSelectionScreen() {
 
       if (data.accessToken) {
         await SecureStore.setItemAsync('accessToken', data.accessToken);
+        await SecureStore.setItemAsync('user', data.data);
+
+
       }
 
       // Navigate to respective dashboard based on role
