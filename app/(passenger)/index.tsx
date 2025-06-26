@@ -228,56 +228,85 @@ export default function HomeScreen() {
     }).start();
   };
 
-  const handleConfirmRide = async () => {
-    try {
-      if (!startLocation || !destinationLocation) {
-        Alert.alert('Error', 'Please set both start and destination locations');
-        return;
-      }
-
-      const user = JSON.parse(await SecureStore.getItemAsync('user') || '{}');
-      if (!user._id) {
-        Alert.alert('Error', 'User not found. Please log in again.');
-        return;
-      }
-
-      const rideData = {
-        passengerId: user._id,
-        source: {
-          coordinates: [startLocation.longitude, startLocation.latitude],
-          address: startLocation.address || 'Unknown address',
-        },
-        destination: {
-          coordinates: [destinationLocation.longitude, destinationLocation.latitude],
-          address: destinationLocation.address || 'Unknown address',
-        },
-        estimatedFare: '50',
-      };
-
-      const token = await SecureStore.getItemAsync('token');
-      const response = await fetch(`${BASE_URL}/ride`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'token': `Bearer ${token}`,
-        },
-        body: JSON.stringify(rideData),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        Alert.alert('Success', 'Ride request created successfully');
-        setBookingStep(0);
-        animateBottomSheet(0);
-      } else {
-        Alert.alert('Error', data.message || 'Failed to create ride request');
-      }
-    } catch (error) {
-      console.error('Error creating ride:', error);
-      Alert.alert('Error', 'An error occurred while creating the ride');
+const handleConfirmRide = async () => {
+  try {
+    // Validate required fields
+    if (!startLocation || !destinationLocation) {
+      Alert.alert('Error', 'Please set both start and destination locations');
+      return;
     }
-  };
+
+    // Get user data
+    const userString = await SecureStore.getItemAsync('user');
+    if (!userString) {
+      Alert.alert('Error', 'User not found. Please log in again.');
+      return;
+    }
+
+    const user = JSON.parse(userString);
+    const token = await SecureStore.getItemAsync('token');
+    if (!token) {
+      Alert.alert('Error', 'Authentication token not found');
+      return;
+    }
+
+    // Prepare ride data according to your server schema
+    const rideData = {
+      source: {
+        coordinates: [startLocation.longitude, startLocation.latitude],
+        address: startLocation.address || ''
+      },
+      destination: {
+        coordinates: [destinationLocation.longitude, destinationLocation.latitude],
+        address: destinationLocation.address || ''
+      },
+      estimatedFare: '50' // You might want to calculate this dynamically
+    };
+
+    console.log('Sending ride data:', rideData); // For debugging
+
+    const response = await fetch(`${BASE_URL}/ride`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(rideData),
+    });
+
+    // Handle response
+    const contentType = response.headers.get('content-type');
+    let responseData;
+
+    if (contentType && contentType.includes('application/json')) {
+      responseData = await response.json();
+    } else {
+      const text = await response.text();
+      try {
+        responseData = JSON.parse(text);
+      } catch {
+        responseData = { message: text };
+      }
+    }
+
+    if (!response.ok) {
+      throw new Error(responseData.message || 'Failed to create ride request');
+    }
+
+    // Success case
+    Alert.alert('Success', 'Ride request created successfully');
+    setBookingStep(0);
+    animateBottomSheet(0);
+    
+  } catch (error) {
+    console.error('Ride creation error:', error);
+    Alert.alert(
+      'Error',
+      error.message || 'An error occurred while creating the ride. Please try again.'
+    );
+  }
+};
+
 
   return (
     <View style={styles.container}>
