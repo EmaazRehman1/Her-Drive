@@ -368,6 +368,7 @@ type AuthContextType = {
   forgotPassword: (email: string) => Promise<void>;
   setUserRole: (role: 'passenger' | 'driver' | 'admin') => Promise<void>;
   checkAuthentication: () => Promise<void>;
+  getStoredUser:any;
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
