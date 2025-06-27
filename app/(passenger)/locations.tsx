@@ -111,6 +111,7 @@ export default function SavedLocationsScreen() {
         throw new Error('Failed to fetch saved locations');
       }
       const responseData = await response.json();
+      console.log('Fetched locations:', responseData.Data);
       setLocations(responseData.Data);
     } catch (error) {
       console.error('Error fetching locations:', error);
@@ -176,6 +177,7 @@ export default function SavedLocationsScreen() {
   };
   
   const handleSaveLocation = async () => {
+
     if (!title || !address) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
@@ -478,7 +480,13 @@ export default function SavedLocationsScreen() {
                   style={styles.saveButton}
                   onPress={handleSaveLocation}
                 >
-                  <Text style={styles.saveButtonText}>Save Location</Text>
+                  {isLoading? (
+                    <Text style={styles.saveButtonText}>Saving...</Text>
+
+                  ):(
+                    
+                    <Text style={styles.saveButtonText}>Save Location</Text>
+                  )}
                 </TouchableOpacity>
               </>
             )}
@@ -489,7 +497,6 @@ export default function SavedLocationsScreen() {
   );
 }
 
-// ... (keep all your existing styles)
 const { width, height } = Dimensions.get('window');
 
 const styles = StyleSheet.create({
