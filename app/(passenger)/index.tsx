@@ -10,12 +10,13 @@ import {
   Dimensions,
   Alert,
   FlatList,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import MapView, { Marker, PROVIDER_GOOGLE, Region } from 'react-native-maps';
 import MapViewDirections from 'react-native-maps-directions';
-import { Search, MapPin, X, Car } from 'lucide-react-native';
+import { Search, MapPin, X, Car, Navigation, ArrowRight } from 'lucide-react-native';
 import { RideOptionCard } from '@/components/passenger/RideOptionCard';
 import { useRideBooking } from '@/hooks/useRideBooking';
 import { useLocation } from '@/hooks/useLocation';
@@ -42,14 +43,16 @@ type PlacePrediction = {
 
 export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [bookingStep, setBookingStep] = useState(0);
+  const [bookingStep, setBookingStep] = useState(0); // 0: idle, 1: location selection, 2: ride selection
   const [startLocation, setStartLocation] = useState<Location | null>(null);
   const [destinationLocation, setDestinationLocation] = useState<Location | null>(null);
   const [placePredictions, setPlacePredictions] = useState<PlacePrediction[]>([]);
   const [isSelectingOnMap, setIsSelectingOnMap] = useState(false);
-  const [mapSelectionType, setMapSelectionType] = useState<'start' | 'destination'>('start');
+  const [mapSelectionType, setMapSelectionType] = useState<'start' | 'destination'>('destination');
   const [tempMapSelection, setTempMapSelection] = useState<Location | null>(null);
   const [mapRegion, setMapRegion] = useState<Region | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
 
   const mapRef = useRef<MapView>(null);
   const { selectedRideType, setSelectedRideType } = useRideBooking();
@@ -65,8 +68,8 @@ export default function HomeScreen() {
       const initialRegion = {
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
+        latitudeDelta: 0.008,
+        longitudeDelta: 0.008,
       };
       setMapRegion(initialRegion);
       setStartLocation({
@@ -80,9 +83,10 @@ export default function HomeScreen() {
 
   const handleSearchFocus = () => {
     setBookingStep(1);
+    setMapSelectionType('destination');
     Animated.parallel([
       Animated.spring(bottomSheetHeight, {
-        toValue: 350,
+        toValue: height * 0.75,
         useNativeDriver: false,
         tension: 80,
         friction: 12,
@@ -96,11 +100,18 @@ export default function HomeScreen() {
   };
 
   const fetchPlacePredictions = async (query: string) => {
+    if (!query || query.length < 2) {
+      setPlacePredictions([]);
+      return;
+    }
+
+    setIsSearching(true);
     try {
       const response = await fetch(
-        `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM&components=country:pk`
+        `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM&components=country:pk&types=establishment|geocode`
       );
       const data = await response.json();
+      
       if (data.status === 'OK') {
         setPlacePredictions(data.predictions);
       } else {
@@ -109,29 +120,35 @@ export default function HomeScreen() {
     } catch (error) {
       console.error('Error fetching place predictions:', error);
       setPlacePredictions([]);
+    } finally {
+      setIsSearching(false);
     }
   };
 
   const handleSearchChange = (text: string) => {
     setSearchQuery(text);
+    
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
-    if (text.length > 2) {
+    
+    if (text.length > 1) {
       searchTimeoutRef.current = setTimeout(() => {
         fetchPlacePredictions(text);
-      }, 300);
+      }, 500);
     } else {
       setPlacePredictions([]);
+      setIsSearching(false);
     }
   };
 
   const getPlaceDetails = async (placeId: string) => {
     try {
       const response = await fetch(
-        `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM`
+        `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM&fields=geometry,formatted_address,name`
       );
       const data = await response.json();
+      
       if (data.status === 'OK') {
         return data.result;
       }
@@ -143,34 +160,43 @@ export default function HomeScreen() {
   };
 
   const handleSelectLocation = async (place: PlacePrediction) => {
+    setIsLoadingLocation(true);
     const placeDetails = await getPlaceDetails(place.place_id);
-    if (!placeDetails) return;
+    
+    if (!placeDetails) {
+      setIsLoadingLocation(false);
+      Alert.alert('Error', 'Could not get location details');
+      return;
+    }
 
     const location = {
       latitude: placeDetails.geometry.location.lat,
       longitude: placeDetails.geometry.location.lng,
-      address: placeDetails.formatted_address,
+      address: placeDetails.formatted_address || placeDetails.name,
     };
 
     if (mapSelectionType === 'start') {
       setStartLocation(location);
     } else {
       setDestinationLocation(location);
+      // Move to ride selection step
       setBookingStep(2);
-      animateBottomSheet(500);
+      animateBottomSheet(height * 0.6);
     }
 
+    // Animate map to show the selected location
     mapRef.current?.animateToRegion(
       {
         ...location,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
+        latitudeDelta: 0.008,
+        longitudeDelta: 0.008,
       },
-      800
+      1000
     );
 
     setSearchQuery('');
     setPlacePredictions([]);
+    setIsLoadingLocation(false);
   };
 
   const handleMapPress = (e: any) => {
@@ -183,6 +209,7 @@ export default function HomeScreen() {
   const confirmMapSelection = async () => {
     if (!tempMapSelection) return;
     
+    setIsLoadingLocation(true);
     try {
       const response = await fetch(
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${tempMapSelection.latitude},${tempMapSelection.longitude}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM`
@@ -190,7 +217,7 @@ export default function HomeScreen() {
       const data = await response.json();
       
       if (data.status !== 'OK') {
-        throw new Error('Geocoding failed');
+        throw new Error('Could not get address for this location');
       }
 
       const address = data.results[0]?.formatted_address || 'Selected Location';
@@ -205,7 +232,7 @@ export default function HomeScreen() {
       } else {
         setDestinationLocation(location);
         setBookingStep(2);
-        animateBottomSheet(500);
+        animateBottomSheet(height * 0.6);
       }
       
       setIsSelectingOnMap(false);
@@ -214,14 +241,16 @@ export default function HomeScreen() {
       mapRef.current?.animateToRegion(
         {
           ...location,
-          latitudeDelta: 0.005,
-          longitudeDelta: 0.005,
+          latitudeDelta: 0.008,
+          longitudeDelta: 0.008,
         },
-        800
+        1000
       );
     } catch (error) {
       console.error('Error reverse geocoding:', error);
       Alert.alert('Error', 'Could not get address for this location');
+    } finally {
+      setIsLoadingLocation(false);
     }
   };
 
@@ -230,20 +259,22 @@ export default function HomeScreen() {
     setIsSelectingOnMap(true);
     setPlacePredictions([]);
     setSearchQuery('');
-    animateBottomSheet(350);
+    animateBottomSheet(200);
     
-    // Center map on current location or existing selection
-    if (type === 'start' && startLocation) {
+    // Center map on current selection or user location
+    const targetLocation = type === 'start' ? startLocation : destinationLocation;
+    if (targetLocation) {
       mapRef.current?.animateToRegion({
-        ...startLocation,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
+        ...targetLocation,
+        latitudeDelta: 0.008,
+        longitudeDelta: 0.008,
       }, 800);
-    } else if (type === 'destination' && destinationLocation) {
+    } else if (location) {
       mapRef.current?.animateToRegion({
-        ...destinationLocation,
-        latitudeDelta: 0.005,
-        longitudeDelta: 0.005,
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        latitudeDelta: 0.008,
+        longitudeDelta: 0.008,
       }, 800);
     }
   };
@@ -254,6 +285,9 @@ export default function HomeScreen() {
     setPlacePredictions([]);
     setIsSelectingOnMap(false);
     setTempMapSelection(null);
+    setDestinationLocation(null);
+    setSelectedRideType('standard');
+    
     Animated.parallel([
       Animated.spring(bottomSheetHeight, {
         toValue: 0,
@@ -281,7 +315,7 @@ export default function HomeScreen() {
   const handleConfirmRide = async () => {
     try {
       if (!startLocation || !destinationLocation) {
-        Alert.alert('Error', 'Please set both pickup and drop-off locations');
+        Alert.alert('Error', 'Please set both pickup and destination locations');
         return;
       }
 
@@ -324,14 +358,24 @@ export default function HomeScreen() {
         throw new Error(errorData.message || 'Failed to book ride');
       }
 
-      Alert.alert('Success', 'Ride booked successfully!');
-      setBookingStep(0);
-      animateBottomSheet(0);
-      setDestinationLocation(null); // Clear drop-off after booking
+      Alert.alert('Success', 'Ride booked successfully!', [
+        {
+          text: 'OK',
+          onPress: () => {
+            handleCancelBooking();
+          }
+        }
+      ]);
     } catch (error: any) {
       console.error('Ride booking error:', error);
       Alert.alert('Error', error.message || 'Failed to book ride. Please try again.');
     }
+  };
+
+  const switchLocations = () => {
+    const temp = startLocation;
+    setStartLocation(destinationLocation);
+    setDestinationLocation(temp);
   };
 
   return (
@@ -344,9 +388,12 @@ export default function HomeScreen() {
           provider={PROVIDER_GOOGLE}
           initialRegion={mapRegion}
           showsUserLocation
-          showsMyLocationButton
-          customMapStyle={mapStyle}
+          showsMyLocationButton={false}
           onPress={handleMapPress}
+          zoomEnabled={true}
+          scrollEnabled={true}
+          pitchEnabled={false}
+          rotateEnabled={false}
         >
           {nearbyDrivers.map((driver) => (
             <Marker
@@ -355,50 +402,36 @@ export default function HomeScreen() {
               title={driver.name}
               description={`${driver.vehicle.model} - ${driver.vehicle.plate}`}
             >
-              <Animated.View style={[styles.driverMarker, { transform: [{ scale: 1.2 }, { rotate: '0deg' }] }]}>
-                <Car size={20} color="#FFFFFF" />
-              </Animated.View>
+              <View style={styles.driverMarker}>
+                <Car size={16} color="#FFFFFF" />
+              </View>
             </Marker>
           ))}
 
           {startLocation && (
-            <Marker coordinate={startLocation} title="Pickup">
-              <Animated.View style={[styles.customMarker, { transform: [{ scale: 1.1 }] }]}>
-                <View style={[styles.markerDot, { backgroundColor: '#00A86B' }]} />
-                <Text style={styles.markerText}>Pickup</Text>
-              </Animated.View>
+            <Marker coordinate={startLocation} title="Pickup Location">
+              <View style={styles.pickupMarker}>
+                <View style={styles.markerInner} />
+              </View>
             </Marker>
           )}
 
           {destinationLocation && (
-            <Marker coordinate={destinationLocation} title="Drop-off">
-              <Animated.View style={[styles.customMarker, { transform: [{ scale: 1.1 }] }]}>
-                <View style={[styles.markerDot, { backgroundColor: '#FF4D4D' }]} />
-                <Text style={styles.markerText}>Drop-off</Text>
-              </Animated.View>
+            <Marker coordinate={destinationLocation} title="Destination">
+              <View style={styles.destinationMarker}>
+                <View style={styles.markerInner} />
+              </View>
             </Marker>
           )}
 
           {isSelectingOnMap && tempMapSelection && (
             <Marker coordinate={tempMapSelection}>
-              <Animated.View style={[styles.customMarker, {
-                transform: [
-                  {
-                    scale: Animated.spring(new Animated.Value(1), {
-                      toValue: 1.2,
-                      friction: 4,
-                      useNativeDriver: true,
-                    })._value
-                  },
-                ],
-              }]}>
-                <View style={[styles.markerDot, {
-                  backgroundColor: mapSelectionType === 'start' ? '#00A86B' : '#FF4D4D',
-                }]} />
-                <Text style={styles.markerText}>
-                  {mapSelectionType === 'start' ? 'Pickup' : 'Drop-off'}
-                </Text>
-              </Animated.View>
+              <View style={[
+                styles.tempMarker,
+                { backgroundColor: mapSelectionType === 'start' ? '#00A86B' : '#FF4D4D' }
+              ]}>
+                <View style={styles.markerInner} />
+              </View>
             </Marker>
           )}
 
@@ -407,15 +440,15 @@ export default function HomeScreen() {
               origin={startLocation}
               destination={destinationLocation}
               apikey="AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM"
-              strokeWidth={5}
-              strokeColor="#00A86B"
-              optimizeWaypoints
+              strokeWidth={4}
+              strokeColor="#007AFF"
+              optimizeWaypoints={true}
               mode="DRIVING"
               onReady={(result) => {
                 mapRef.current?.fitToCoordinates(
                   [startLocation, destinationLocation],
                   {
-                    edgePadding: { top: 100, right: 50, bottom: 300, left: 50 },
+                    edgePadding: { top: 100, right: 50, bottom: 350, left: 50 },
                     animated: true,
                   }
                 );
@@ -427,34 +460,39 @@ export default function HomeScreen() {
 
       {isSelectingOnMap && (
         <View style={styles.mapSelectionOverlay}>
-          <View style={styles.mapSelectionContainer}>
-            <Text style={styles.mapSelectionTitle}>
-              Select {mapSelectionType === 'start' ? 'Pickup' : 'Drop-off'} Location
+          <View style={styles.mapInstructions}>
+            <Text style={styles.mapInstructionsText}>
+              Tap on the map to select your {mapSelectionType === 'start' ? 'pickup' : 'destination'} location
             </Text>
-            <Text style={styles.mapSelectionHint}>
-              Move the map to place the pin
-            </Text>
-            <View style={styles.crosshair}>
-              <View style={styles.crosshairVertical} />
-              <View style={styles.crosshairHorizontal} />
-            </View>
+          </View>
+          
+          <View style={styles.mapSelectionActions}>
+            {tempMapSelection && (
+              <TouchableOpacity
+                style={styles.confirmLocationButton}
+                onPress={confirmMapSelection}
+                disabled={isLoadingLocation}
+              >
+                {isLoadingLocation ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.confirmLocationButtonText}>
+                    Confirm {mapSelectionType === 'start' ? 'Pickup' : 'Destination'}
+                  </Text>
+                )}
+              </TouchableOpacity>
+            )}
+            
             <TouchableOpacity
-              style={[styles.confirmMapSelectionButton, !tempMapSelection && styles.confirmMapSelectionButtonDisabled]}
-              onPress={confirmMapSelection}
-              disabled={!tempMapSelection}
-            >
-              <Text style={styles.confirmMapSelectionButtonText}>
-                Confirm {mapSelectionType === 'start' ? 'Pickup' : 'Drop-off'}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.cancelMapSelectionButton}
+              style={styles.cancelMapButton}
               onPress={() => {
                 setIsSelectingOnMap(false);
                 setTempMapSelection(null);
+                setBookingStep(1);
+                animateBottomSheet(height * 0.75);
               }}
             >
-              <X size={24} color="#FFFFFF" />
+              <Text style={styles.cancelMapButtonText}>Cancel</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -465,10 +503,11 @@ export default function HomeScreen() {
           <TouchableOpacity
             style={styles.searchBarContainer}
             onPress={handleSearchFocus}
+            activeOpacity={0.8}
           >
-            <Search size={24} color="#757575" style={styles.searchIcon} />
-            <Text style={styles.searchInputPlaceholder}>
-              {destinationLocation?.address || startLocation?.address || 'Where to?'}
+            <Search size={20} color="#666" />
+            <Text style={styles.searchPlaceholder}>
+              Where would you like to go?
             </Text>
           </TouchableOpacity>
         </Animated.View>
@@ -478,146 +517,161 @@ export default function HomeScreen() {
         {bookingStep > 0 && (
           <View style={styles.bottomSheetHeader}>
             <Text style={styles.bottomSheetTitle}>
-              {bookingStep === 1 ? 'Choose Location' : 'Select Ride'}
+              {bookingStep === 1 ? 'Where to?' : 'Choose your ride'}
             </Text>
             <TouchableOpacity
               style={styles.closeButton}
               onPress={handleCancelBooking}
             >
-              <X size={24} color="#212121" />
+              <X size={20} color="#666" />
             </TouchableOpacity>
           </View>
         )}
 
         {bookingStep === 1 && (
-          <View style={styles.searchContainer}>
+          <ScrollView style={styles.locationSelection} showsVerticalScrollIndicator={false}>
             <View style={styles.searchInputContainer}>
-              <Search size={24} color="#757575" style={styles.searchIcon} />
+              <Search size={20} color="#666" />
               <TextInput
                 style={styles.searchInput}
-                placeholder={mapSelectionType === 'start' ? 'Search pickup location' : 'Search drop-off location'}
+                placeholder="Search for a destination"
                 value={searchQuery}
                 onChangeText={handleSearchChange}
-                autoFocus
+                autoFocus={true}
                 returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
               />
+              {isSearching && <ActivityIndicator size="small" color="#007AFF" />}
             </View>
 
-            <View style={styles.locationButtons}>
+            <View style={styles.locationRow}>
               <TouchableOpacity
-                style={[styles.locationButton, mapSelectionType === 'start' && styles.locationButtonActive]}
+                style={styles.locationItem}
                 onPress={() => startMapSelection('start')}
               >
-                <MapPin size={20} color={mapSelectionType === 'start' ? '#FFFFFF' : '#00A86B'} />
-                <Text style={[styles.locationButtonText, mapSelectionType === 'start' && styles.locationButtonTextActive]}>
-                  {startLocation?.address || 'Set Pickup'}
-                </Text>
+                <View style={styles.locationIcon}>
+                  <View style={[styles.locationDot, { backgroundColor: '#00A86B' }]} />
+                </View>
+                <View style={styles.locationContent}>
+                  <Text style={styles.locationLabel}>From</Text>
+                  <Text style={styles.locationText} numberOfLines={1}>
+                    {startLocation?.address || 'Current location'}
+                  </Text>
+                </View>
               </TouchableOpacity>
+
               <TouchableOpacity
-                style={[styles.locationButton, mapSelectionType === 'destination' && styles.locationButtonActive]}
+                style={styles.switchButton}
+                onPress={switchLocations}
+              >
+                <ArrowRight size={16} color="#666" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.locationItem}
                 onPress={() => startMapSelection('destination')}
               >
-                <MapPin size={20} color={mapSelectionType === 'destination' ? '#FFFFFF' : '#FF4D4D'} />
-                <Text style={[styles.locationButtonText, mapSelectionType === 'destination' && styles.locationButtonTextActive]}>
-                  {destinationLocation?.address || 'Set Drop-off'}
-                </Text>
+                <View style={styles.locationIcon}>
+                  <View style={[styles.locationDot, { backgroundColor: '#FF4D4D' }]} />
+                </View>
+                <View style={styles.locationContent}>
+                  <Text style={styles.locationLabel}>To</Text>
+                  <Text style={styles.locationText} numberOfLines={1}>
+                    {destinationLocation?.address || 'Choose destination'}
+                  </Text>
+                </View>
               </TouchableOpacity>
             </View>
 
-            {placePredictions.length > 0 ? (
-              <FlatList
-                data={placePredictions}
-                keyExtractor={(item) => item.place_id}
-                renderItem={({ item }) => (
-                  <TouchableOpacity
-                    style={styles.placeItem}
-                    onPress={() => handleSelectLocation(item)}
-                  >
-                    <MapPin size={20} color="#757575" style={styles.placeIcon} />
-                    <View>
-                      <Text style={styles.placeMainText}>
-                        {item.structured_formatting.main_text}
-                      </Text>
-                      <Text style={styles.placeSecondaryText}>
-                        {item.structured_formatting.secondary_text}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                )}
-                style={styles.placesList}
-                keyboardShouldPersistTaps="handled"
-              />
-            ) : (
-              <View style={styles.recentPlacesContainer}>
-                <Text style={styles.sectionTitle}>Recent Destinations</Text>
-                <TouchableOpacity style={styles.placeItem}>
-                  <MapPin size={20} color="#757575" style={styles.placeIcon} />
-                  <View>
-                    <Text style={styles.placeMainText}>Kathmandu Mall</Text>
-                    <Text style={styles.placeSecondaryText}>New Road, Kathmandu</Text>
-                  </View>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.placeItem}>
-                  <MapPin size={20} color="#757575" style={styles.placeIcon} />
-                  <View>
-                    <Text style={styles.placeMainText}>Tribhuvan Airport</Text>
-                    <Text style={styles.placeSecondaryText}>Sinamangal, Kathmandu</Text>
-                  </View>
+            {placePredictions.length > 0 && (
+              <View style={styles.predictionsContainer}>
+                <FlatList
+                  data={placePredictions}
+                  keyExtractor={(item) => item.place_id}
+                  renderItem={({ item }) => (
+                    <TouchableOpacity
+                      style={styles.predictionItem}
+                      onPress={() => handleSelectLocation(item)}
+                      disabled={isLoadingLocation}
+                    >
+                      <MapPin size={18} color="#666" />
+                      <View style={styles.predictionContent}>
+                        <Text style={styles.predictionMainText}>
+                          {item.structured_formatting.main_text}
+                        </Text>
+                        <Text style={styles.predictionSecondaryText}>
+                          {item.structured_formatting.secondary_text}
+                        </Text>
+                      </View>
+                      {isLoadingLocation && <ActivityIndicator size="small" />}
+                    </TouchableOpacity>
+                  )}
+                  keyboardShouldPersistTaps="handled"
+                />
+              </View>
+            )}
+
+            {!searchQuery && placePredictions.length === 0 && (
+              <View style={styles.quickActions}>
+                <Text style={styles.quickActionsTitle}>Quick Actions</Text>
+                <TouchableOpacity style={styles.quickActionItem}>
+                  <Navigation size={18} color="#007AFF" />
+                  <Text style={styles.quickActionText}>Set destination on map</Text>
                 </TouchableOpacity>
               </View>
             )}
-          </View>
+          </ScrollView>
         )}
 
         {bookingStep === 2 && startLocation && destinationLocation && (
-          <View style={styles.rideSelection}>
-            <View style={styles.tripInfo}>
-              <View style={styles.routeVisualization}>
-                <View style={[styles.routeDot, { backgroundColor: '#00A86B' }]} />
-                <View style={styles.routeLine} />
-                <View style={[styles.routeDot, { backgroundColor: '#FF4D4D' }]} />
-              </View>
-              <View style={styles.locations}>
-                <Text style={styles.currentLocation} numberOfLines={1}>
-                  {startLocation.address || 'Pickup Location'}
-                </Text>
-                <Text style={styles.destination} numberOfLines={1}>
-                  {destinationLocation.address || 'Drop-off Location'}
-                </Text>
+          <ScrollView style={styles.rideSelection} showsVerticalScrollIndicator={false}>
+            <View style={styles.tripSummary}>
+              <View style={styles.routeInfo}>
+                <View style={styles.routePoints}>
+                  <View style={[styles.routePoint, { backgroundColor: '#00A86B' }]} />
+                  <View style={styles.routeLine} />
+                  <View style={[styles.routePoint, { backgroundColor: '#FF4D4D' }]} />
+                </View>
+                <View style={styles.routeAddresses}>
+                  <Text style={styles.routeFromText} numberOfLines={1}>
+                    {startLocation.address}
+                  </Text>
+                  <Text style={styles.routeToText} numberOfLines={1}>
+                    {destinationLocation.address}
+                  </Text>
+                </View>
               </View>
             </View>
 
-            <Text style={styles.rideOptionsLabel}>Choose Your Ride</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.rideOptionsContainer}
-            >
+            <Text style={styles.rideOptionsTitle}>Available rides</Text>
+            
+            <View style={styles.rideOptions}>
               <RideOptionCard
                 title="Standard"
-                price="Rs22.50"
-                icon={<Car size={24} color="#212121" />}
+                price="Rs 250"
+                icon={<Car size={24} color="#333" />}
                 isSelected={selectedRideType === 'standard'}
                 onSelect={() => setSelectedRideType('standard')}
                 arrivalTime="3 min"
               />
               <RideOptionCard
                 title="Premium"
-                price="Rs32.80"
-                icon={<Car size={24} color="#212121" />}
+                price="Rs 380"
+                icon={<Car size={24} color="#333" />}
                 isSelected={selectedRideType === 'premium'}
                 onSelect={() => setSelectedRideType('premium')}
-                arrivalTime="4 min"
+                arrivalTime="5 min"
               />
-            </ScrollView>
+            </View>
 
             <TouchableOpacity
-              style={styles.confirmButton}
+              style={styles.bookRideButton}
               onPress={handleConfirmRide}
             >
-              <Text style={styles.confirmButtonText}>Book Ride</Text>
+              <Text style={styles.bookRideButtonText}>Book Ride</Text>
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         )}
       </Animated.View>
     </View>
@@ -631,16 +685,101 @@ const styles = StyleSheet.create({
   },
   map: {
     ...StyleSheet.absoluteFillObject,
+    
   },
+  markerInner:{
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+
+  },
+  mapInstructions:{
+    position: 'absolute',
+    top: 20,
+    left: 20,
+    right: 20,
+    backgroundColor: '#FFFFFF',
+    padding: 12,
+    borderRadius: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  mapInstructionsText: {
+    fontSize: 14,
+    color: '#333',
+    textAlign: 'center',
+  },
+  mapSelectionOverlay: {
+    position: 'absolute',
+    // top: 300,
+    // left: 0,
+    // right: 0,
+    bottom: 200,
+    // backgroundColor: 'rgba(0, 0, 0, 0)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex:0
+  },
+  tempMarker:{
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  confirmLocationButton: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    marginBottom: 16,
+  },
+  confirmLocationButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '500',
+    textAlign: 'center',
+    
+  },
+  cancelMapButton: {
+    backgroundColor: '#F5F5F5',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+  },
+  cancelMapButtonText: {
+    color: '#666',
+    fontSize: 16,
+    fontWeight: '500',
+  },
+  mapSelectionActions:{
+    flexDirection: 'row',
+    justifyContent: 'center',
+    width: '80%',
+    marginTop: 20,
+  },
+
   overlay: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 10,
+    zIndex: 100,
   },
   header: {
-    padding: 16,
+    paddingHorizontal: 20,
+    paddingTop: 10,
   },
   searchBarContainer: {
     flexDirection: 'row',
@@ -648,14 +787,273 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     paddingHorizontal: 16,
-    height: 60,
+    paddingVertical: 16,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
     shadowRadius: 8,
-    elevation: 5,
-    marginHorizontal: 16,
+    elevation: 3,
+    borderWidth: 1,
+    borderColor: '#E5E5E5',
   },
+  searchPlaceholder: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+    marginLeft: 12,
+    fontWeight: '500',
+  },
+
+  bottomSheet: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  bottomSheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  bottomSheetTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+  },
+  closeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F5F5F5',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  locationSelection: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8F8F8',
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginVertical: 16,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+    marginLeft: 12,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  locationItem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8F8F8',
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  locationIcon: {
+    marginRight: 12,
+  },
+  locationDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  locationContent: {
+    flex: 1,
+  },
+  locationLabel: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  locationText: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '500',
+  },
+  switchButton: {
+    marginHorizontal: 12,
+    padding: 8,
+  },
+  predictionsContainer: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    maxHeight: 300,
+  },
+  predictionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F0F0',
+  },
+  predictionContent: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  predictionMainText: {
+    fontSize: 16,
+    color: '#333',
+    fontWeight: '500',
+  },
+  predictionSecondaryText: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 2,
+  },
+  quickActions: {
+    marginTop: 20,
+  },
+  quickActionsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 12,
+  },
+  quickActionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F8F8F8',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+  },
+  quickActionText: {
+    fontSize: 16,
+    color: '#007AFF',
+    marginLeft: 12,
+    fontWeight: '500',
+  },
+  rideSelection: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  tripSummary: {
+    backgroundColor: '#F8F8F8',
+    borderRadius: 12,
+    padding: 16,
+    marginVertical: 16,
+  },
+  routeInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  routePoints: {
+    alignItems: 'center',
+    marginRight: 16,
+  },
+  routePoint: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  routeLine: {
+    width: 2,
+    height: 30,
+    backgroundColor: '#DDD',
+    marginVertical: 4,
+  },
+  routeAddresses: {
+    flex: 1,
+  },
+  routeFromText: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '500',
+    marginBottom: 12,
+  },
+  routeToText: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '500',
+  },
+  rideOptionsTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 16
+  },
+  rideOptions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  bookRideButton: {
+    backgroundColor: '#00A86B',
+    height: 56,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 16,
+  },
+  bookRideButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  
+  pickupMarker: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  destinationMarker: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+
+
   searchIcon: {
     marginRight: 12,
   },
@@ -669,25 +1067,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginTop: 12,
   },
-  searchInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F5F5F5',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    height: 50,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    color: '#212121',
-  },
+  
+  
   locationButtons: {
     flexDirection: 'row',
     gap: 12,
@@ -760,44 +1141,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 8,
   },
-  bottomSheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 10,
-    zIndex: 20,
-  },
-  bottomSheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  bottomSheetTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#212121',
-  },
-  closeButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#F5F5F5',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  rideSelection: {
-    marginTop: 8,
-  },
+  
   tripInfo: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -816,12 +1160,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#00A86B',
   },
-  routeLine: {
-    width: 2,
-    height: 30,
-    backgroundColor: '#00A86B',
-    marginVertical: 4,
-  },
+  
   locations: {
     flex: 1,
   },
@@ -859,17 +1198,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  mapSelectionOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 100,
-  },
+
   mapSelectionContainer: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
