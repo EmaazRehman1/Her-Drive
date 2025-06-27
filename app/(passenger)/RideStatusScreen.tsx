@@ -1,0 +1,455 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import MapViewDirections from 'react-native-maps-directions';
+import { MapPinIcon, UserIcon, ClockIcon, CheckCircleIcon, XCircleIcon, RefreshCwIcon } from 'lucide-react-native';
+import * as SecureStore from 'expo-secure-store';
+import { getOngoingRide } from '../../Api/ride';
+
+const GOOGLE_MAPS_APIKEY = 'AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM';
+
+const RideStatusScreen = () => {
+  const mapRef = useRef(null);
+  const [ride, setRide] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<any>(null);
+  const [user, setUser] = useState(null);
+  const [refreshInterval, setRefreshInterval] = useState();
+
+  // Fetch user from SecureStore
+  const fetchUser = async () => {
+    try {
+      const userString = await SecureStore.getItemAsync('user');
+      if (userString) {
+        const userData = JSON.parse(userString);
+        setUser(userData);
+      }
+    } catch (err) {
+      console.error('Failed to fetch user:', err);
+    }
+  };
+
+  // Fetch ride data manually
+const fetchRideData = async () => {
+    try {
+      setIsLoading(true);
+      const response = await getOngoingRide();
+      setRide(response.data.ride);
+      setError(null);
+    } catch (err:any) {
+      if (err.response?.status === 404) {
+        setError('No ride started at this time');
+        setRide(null); // Ensure ride is null to show the no-ride message
+      } else {
+        setError(err.message || 'Failed to fetch ride data');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  // Set up polling
+  const startPolling = () => {
+    const interval = setInterval(fetchRideData, 10000);
+    setRefreshInterval(interval);
+    return () => clearInterval(interval);
+  };
+
+  useEffect(() => {
+    fetchUser();
+    fetchRideData();
+    startPolling();
+
+    return () => {
+      if (refreshInterval) clearInterval(refreshInterval);
+    };
+  }, []);
+
+  // Center map on route when ride data changes
+  useEffect(() => {
+    if (ride?.source?.coordinates && ride?.destination?.coordinates) {
+      mapRef.current?.fitToCoordinates([
+        {
+          latitude: ride.source.coordinates[1],
+          longitude: ride.source.coordinates[0],
+        },
+        {
+          latitude: ride.destination.coordinates[1],
+          longitude: ride.destination.coordinates[0],
+        },
+      ], {
+        edgePadding: { top: 60, right: 60, bottom: 60, left: 60 },
+        animated: true,
+      });
+    }
+  }, [ride]);
+
+  const handleRefresh = () => {
+    fetchRideData();
+  };
+
+  const renderStatusIndicator = () => {
+    if (!ride) return null;
+
+    const statusConfig = {
+      pending: { icon: <ClockIcon color="#F59E0B" size={24} />, text: 'Finding driver...', color: styles.statusPending },
+      accepted: { icon: <UserIcon color="#3B82F6" size={24} />, text: 'Driver on the way', color: styles.statusAccepted },
+      driver_arrived: { icon: <MapPinIcon color="#10B981" size={24} />, text: 'Driver arrived', color: styles.statusArrived },
+      started: { icon: <CheckCircleIcon color="#10B981" size={24} />, text: 'Ride in progress', color: styles.statusStarted },
+      completed: { icon: <CheckCircleIcon color="#10B981" size={24} />, text: 'Ride completed', color: styles.statusCompleted },
+      canceled: { icon: <XCircleIcon color="#EF4444" size={24} />, text: 'Ride canceled', color: styles.statusCanceled },
+    };
+
+    const config = statusConfig[ride.status] || statusConfig.pending;
+
+    return (
+      <View style={[styles.statusContainer, config.color]}>
+        {config.icon}
+        <Text style={styles.statusText}>{config.text}</Text>
+      </View>
+    );
+  };
+
+  const renderDriverInfo = () => {
+    if (!ride?.driverId) return null;
+
+    return (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Your Driver</Text>
+        <View style={styles.driverInfo}>
+          <View style={styles.avatarContainer}>
+            <UserIcon size={24} color="#4B5563" />
+          </View>
+          <View>
+            <Text style={styles.driverName}>{ride.driverId.name}</Text>
+            <Text style={styles.driverDetails}>{ride.driverId.carModel} • {ride.driverId.licensePlate}</Text>
+            <Text style={styles.driverDetails}>Rating: {ride.driverId.rating}/5</Text>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  const renderRideDetails = () => {
+    if (!ride) return null;
+
+    return (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Ride Details</Text>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>From:</Text>
+          <Text style={styles.detailText}>{ride.source.address}</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>To:</Text>
+          <Text style={styles.detailText}>{ride.destination.address}</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>Estimated Fare:</Text>
+          <Text style={styles.detailText}>${ride.estimatedFare.toFixed(2)}</Text>
+        </View>
+      </View>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#3B82F6" />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorText}>{error}</Text>
+        <TouchableOpacity style={styles.button} onPress={handleRefresh}>
+          <Text style={styles.buttonText}>Try Again</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (!ride) {
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.messageText}>No ongoing ride found</Text>
+        <TouchableOpacity style={styles.button} onPress={handleRefresh}>
+          <Text style={styles.buttonText}>Check Again</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Your Ride</Text>
+        <TouchableOpacity onPress={handleRefresh}>
+          <RefreshCwIcon color="white" size={24} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Map View */}
+      <View style={styles.mapContainer}>
+        <MapView
+          ref={mapRef}
+          style={styles.map}
+          provider={PROVIDER_GOOGLE}
+          initialRegion={{
+            latitude: ride.source.coordinates[1],
+            longitude: ride.source.coordinates[0],
+            latitudeDelta: 0.0922,
+            longitudeDelta: 0.0421,
+          }}
+        >
+          <Marker
+            coordinate={{
+              latitude: ride.source.coordinates[1],
+              longitude: ride.source.coordinates[0],
+            }}
+          >
+            <View style={styles.pickupMarker}>
+              <MapPinIcon color="white" size={20} />
+            </View>
+          </Marker>
+          <Marker
+            coordinate={{
+              latitude: ride.destination.coordinates[1],
+              longitude: ride.destination.coordinates[0],
+            }}
+          >
+            <View style={styles.dropoffMarker}>
+              <MapPinIcon color="white" size={20} />
+            </View>
+          </Marker>
+          {ride.status !== 'pending' && (
+            <MapViewDirections
+              origin={{
+                latitude: ride.source.coordinates[1],
+                longitude: ride.source.coordinates[0],
+              }}
+              destination={{
+                latitude: ride.destination.coordinates[1],
+                longitude: ride.destination.coordinates[0],
+              }}
+              apikey={GOOGLE_MAPS_APIKEY}
+              strokeWidth={4}
+              strokeColor="#3B82F6"
+            />
+          )}
+        </MapView>
+      </View>
+
+      {/* Content */}
+      <ScrollView style={styles.contentContainer}>
+        {renderStatusIndicator()}
+        {renderDriverInfo()}
+        {renderRideDetails()}
+        <View style={styles.buttonContainer}>
+          {ride.status === 'accepted' && (
+            <TouchableOpacity style={[styles.button, styles.contactButton]}>
+              <Text style={styles.buttonText}>Contact Driver</Text>
+            </TouchableOpacity>
+          )}
+          {ride.status !== 'completed' && ride.status !== 'canceled' && (
+            <TouchableOpacity style={[styles.button, styles.cancelButton]}>
+              <Text style={styles.buttonText}>Cancel Ride</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+  },
+  header: {
+    backgroundColor: '#3B82F6',
+    padding: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  headerTitle: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  mapContainer: {
+    height: 300,
+    borderRadius: 12,
+    overflow: 'hidden',
+    margin: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  map: {
+    flex: 1,
+  },
+  pickupMarker: {
+    backgroundColor: '#3B82F6',
+    padding: 8,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  dropoffMarker: {
+    backgroundColor: '#10B981',
+    padding: 8,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  contentContainer: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  statusContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  statusPending: {
+    backgroundColor: '#FEF3C7',
+  },
+  statusAccepted: {
+    backgroundColor: '#DBEAFE',
+  },
+  statusArrived: {
+    backgroundColor: '#D1FAE5',
+  },
+  statusStarted: {
+    backgroundColor: '#D1FAE5',
+  },
+  statusCompleted: {
+    backgroundColor: '#D1FAE5',
+  },
+  statusCanceled: {
+    backgroundColor: '#FEE2E2',
+  },
+  statusText: {
+    marginLeft: 12,
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1F2937',
+    marginBottom: 12,
+  },
+  driverInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  avatarContainer: {
+    backgroundColor: '#E5E7EB',
+    padding: 12,
+    borderRadius: 50,
+    marginRight: 12,
+  },
+  driverName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  driverDetails: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginTop: 4,
+  },
+  detailItem: {
+    marginBottom: 12,
+  },
+  detailLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1F2937',
+  },
+  detailText: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  buttonContainer: {
+    marginTop: 16,
+  },
+  button: {
+    backgroundColor: '#3B82F6',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  contactButton: {
+    backgroundColor: '#3B82F6',
+  },
+  cancelButton: {
+    backgroundColor: '#EF4444',
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+    backgroundColor: '#F8FAFC',
+  },
+  errorText: {
+    color: '#EF4444',
+    fontSize: 16,
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  messageText: {
+    fontSize: 16,
+    color: '#1F2937',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+});
+
+export default RideStatusScreen;

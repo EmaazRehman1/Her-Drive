@@ -469,7 +469,7 @@ export default function SavedLocationsScreen() {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'token': `Bearer ${token}`,
+          'Authorization': `Bearer ${token}`,
         },
       });
       console.log(response);
@@ -518,7 +518,7 @@ export default function SavedLocationsScreen() {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'token': `Bearer ${token}`,
+          'Authorization': `Bearer ${token}`,
         },
       });
 
@@ -558,7 +558,7 @@ export default function SavedLocationsScreen() {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
-            'token': `Bearer ${token}`,
+            'Authorization': `Bearer ${token}`,
           },
           body: JSON.stringify({
             ...locationData,
@@ -572,7 +572,7 @@ export default function SavedLocationsScreen() {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'token': `Bearer ${token}`,
+            'Authorization': `Bearer ${token}`,
           },
           body: JSON.stringify(locationData),
         });
