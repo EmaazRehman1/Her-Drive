@@ -12,7 +12,7 @@ export const getOngoingRide = async () => {
   }
 
   console.log("Fetching ongoing ride with token:", token);
-  const response = await axios.get(`${BASE_URL}/api/rides/passenger/ongoing`, {
+  const response = await axios.get(`${BASE_URL}/ride/passenger/ongoing`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
@@ -20,7 +20,7 @@ export const getOngoingRide = async () => {
 
   console.log("Ongoing Ride Response:", response.data);
   
-  return response.data.ride;
+  return response;
 };
 
 export const createRide = async (rideData: {

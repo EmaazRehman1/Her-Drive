@@ -9,12 +9,12 @@ import { getOngoingRide } from '../../Api/ride';
 const GOOGLE_MAPS_APIKEY = 'AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM';
 
 const RideStatusScreen = () => {
-  const mapRef = useRef(null);
-  const [ride, setRide] = useState(null);
+  const mapRef = useRef<any>(null);
+  const [ride, setRide] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<any>(null);
-  const [user, setUser] = useState(null);
-  const [refreshInterval, setRefreshInterval] = useState();
+  const [user, setUser] = useState<any>(null);
+  const [refreshInterval, setRefreshInterval] = useState<any>(null);
 
   // Fetch user from SecureStore
   const fetchUser = async () => {
@@ -34,6 +34,7 @@ const fetchRideData = async () => {
     try {
       setIsLoading(true);
       const response = await getOngoingRide();
+      console.log('Fetched ride data:', response);
       setRide(response.data.ride);
       setError(null);
     } catch (err:any) {
@@ -49,7 +50,7 @@ const fetchRideData = async () => {
   };
   // Set up polling
   const startPolling = () => {
-    const interval = setInterval(fetchRideData, 10000);
+    const interval = setInterval(fetchRideData, 100000);
     setRefreshInterval(interval);
     return () => clearInterval(interval);
   };
@@ -90,7 +91,7 @@ const fetchRideData = async () => {
   const renderStatusIndicator = () => {
     if (!ride) return null;
 
-    const statusConfig = {
+    const statusConfig:any = {
       pending: { icon: <ClockIcon color="#F59E0B" size={24} />, text: 'Finding driver...', color: styles.statusPending },
       accepted: { icon: <UserIcon color="#3B82F6" size={24} />, text: 'Driver on the way', color: styles.statusAccepted },
       driver_arrived: { icon: <MapPinIcon color="#10B981" size={24} />, text: 'Driver arrived', color: styles.statusArrived },
@@ -224,7 +225,7 @@ const fetchRideData = async () => {
               <MapPinIcon color="white" size={20} />
             </View>
           </Marker>
-          {ride.status !== 'pending' && (
+          {ride.status && (
             <MapViewDirections
               origin={{
                 latitude: ride.source.coordinates[1],
@@ -234,7 +235,7 @@ const fetchRideData = async () => {
                 latitude: ride.destination.coordinates[1],
                 longitude: ride.destination.coordinates[0],
               }}
-              apikey={GOOGLE_MAPS_APIKEY}
+              apikey="AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM"
               strokeWidth={4}
               strokeColor="#3B82F6"
             />
