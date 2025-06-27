@@ -226,7 +226,7 @@ export default function DriverHomeScreen() {
         `${BASE_URL}/ride/available?latitude=${location.latitude}&longitude=${location.longitude}`,
         {
           headers: {
-            'token': `Bearer ${token}`
+            'Authorization': `Bearer ${token}`
           }
         }
       );
