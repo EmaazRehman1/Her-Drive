@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { 
   View, 
   Text, 
   StyleSheet, 
   TouchableOpacity, 
   ScrollView,
-  Dimensions
+  Dimensions,
+  ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -21,11 +22,33 @@ import {
 import { LineChart, PieChart } from 'react-native-chart-kit';
 import { DashboardMetricCard } from '@/components/admin/DashboardMetricCard';
 import { DashboardAlertCard } from '@/components/admin/DashboardAlertCard';
+import { BASE_URL } from '@/env';
+import * as SecureStorage from 'expo-secure-store';
 
 const { width } = Dimensions.get('window');
 
+type StatsData = {
+  Status: boolean;
+  current: {
+    drivers: number;
+    revenue: number;
+    rides: number;
+    users: number;
+  };
+  previous: {
+    drivers: number;
+    revenue: number;
+    rides: number;
+    users: number;
+  };
+  type: string;
+};
+
 export default function AdminDashboardScreen() {
-  const [period, setPeriod] = useState('daily');
+  const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
+  const [stats, setStats] = useState<StatsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
   const periodOptions = [
     { id: 'daily', label: 'Today' },
@@ -72,14 +95,81 @@ export default function AdminDashboardScreen() {
       legendFontColor: "#7F7F7F",
       legendFontSize: 12
     },
-    {
-      name: "XL",
-      population: 10,
-      color: "#FFCC00",
-      legendFontColor: "#7F7F7F",
-      legendFontSize: 12
-    }
   ];
+
+  const calculatePercentageChange = (current: number, previous: number) => {
+    if (previous === 0) return current === 0 ? 0 : 100;
+    return ((current - previous) / previous) * 100;
+  };
+
+  const formatChangeText = (current: number, previous: number) => {
+    const change = calculatePercentageChange(current, previous);
+    const isPositive = change >= 0;
+    return {
+      value: `${Math.abs(Math.round(change))}%`,
+      trend: isPositive ? "up" : "down"
+    };
+  };
+
+  const fetchStats = async (type: 'daily' | 'weekly' | 'monthly') => {
+    setLoading(true);
+    setError(null);
+    try {
+      const token = await SecureStorage.getItemAsync('token');
+      const resp = await fetch(`${BASE_URL}/Stats?type=${type}`, {
+        method: 'GET',  
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!resp.ok) {
+        throw new Error(`HTTP error! status: ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      if (data.Status) {
+        setStats(data);
+      } else {
+        throw new Error('Failed to fetch stats');
+      }
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+      setError(error instanceof Error ? error.message : 'Unknown error occurred');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStats(period);
+  }, [period]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={[styles.container, styles.loadingContainer]}>
+        <ActivityIndicator size="large" color="#34C759" />
+        <Text style={styles.loadingText}>Loading...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={[styles.container, styles.errorContainer]}>
+        <AlertTriangle size={48} color="#FF3B30" />
+        <Text style={styles.errorText}>Failed to load dashboard data</Text>
+        <Text style={styles.errorSubText}>{error}</Text>
+        <TouchableOpacity 
+          style={styles.retryButton}
+          onPress={() => fetchStats(period)}
+        >
+          <Text style={styles.retryButtonText}>Try Again</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -95,7 +185,7 @@ export default function AdminDashboardScreen() {
                 styles.periodOption,
                 period === option.id && styles.periodOptionActive
               ]}
-              onPress={() => setPeriod(option.id)}
+              onPress={() => setPeriod(option.id as 'daily' | 'weekly' | 'monthly')}
             >
               <Text 
                 style={[
@@ -114,36 +204,36 @@ export default function AdminDashboardScreen() {
         <View style={styles.metricsContainer}>
           <DashboardMetricCard
             title="Total Users"
-            value="12,875"
-            change="+12%"
-            trend="up"
+            value={stats?.current.users.toString() || "0"}
+            change={stats ? formatChangeText(stats.current.users, stats.previous.users).value : "0%"}
+            trend={stats ? formatChangeText(stats.current.users, stats.previous.users).trend : "up"}
             icon={<Users size={20} color="#FFFFFF" />}
             color="#147EFB"
           />
           
           <DashboardMetricCard
             title="Active Drivers"
-            value="867"
-            change="+5%"
-            trend="up"
+            value={stats?.current.drivers.toString() || "0"}
+            change={stats ? formatChangeText(stats.current.drivers, stats.previous.drivers).value : "0%"}
+            trend={stats ? formatChangeText(stats.current.drivers, stats.previous.drivers).trend : "up"}
             icon={<Car size={20} color="#FFFFFF" />}
             color="#34C759"
           />
           
           <DashboardMetricCard
-            title="Rides Today"
-            value="3,241"
-            change="+18%"
-            trend="up"
+            title={period === 'daily' ? 'Rides Today' : period === 'weekly' ? 'Rides This Week' : 'Rides This Month'}
+            value={stats?.current.rides.toString() || "0"}
+            change={stats ? formatChangeText(stats.current.rides, stats.previous.rides).value : "0%"}
+            trend={stats ? formatChangeText(stats.current.rides, stats.previous.rides).trend : "up"}
             icon={<Calendar size={20} color="#FFFFFF" />}
             color="#FFCC00"
           />
           
           <DashboardMetricCard
             title="Revenue"
-            value="$28,450"
-            change="-3%"
-            trend="down"
+            value={`$${stats?.current.revenue.toLocaleString() || "0"}`}
+            change={stats ? formatChangeText(stats.current.revenue, stats.previous.revenue).value : "0%"}
+            trend={stats ? formatChangeText(stats.current.revenue, stats.previous.revenue).trend : "up"}
             icon={<CreditCard size={20} color="#FFFFFF" />}
             color="#FF9500"
           />
@@ -352,5 +442,42 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#212121',
     marginBottom: 16,
+  },
+  loadingContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: 16,
+    color: '#757575',
+  },
+  errorContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FF3B30',
+    marginTop: 16,
+    textAlign: 'center',
+  },
+  errorSubText: {
+    fontSize: 14,
+    color: '#757575',
+    marginTop: 8,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  retryButton: {
+    backgroundColor: '#34C759',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
 });
