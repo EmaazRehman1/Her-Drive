@@ -8,7 +8,8 @@ import {
   FlatList,
   Modal,
   ActivityIndicator,
-  Alert
+  Alert,
+  RefreshControl
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -25,7 +26,11 @@ import {
   Calendar,
   Star,
   Navigation,
-  ChevronRight
+  ChevronRight,
+  Trash2,
+  Check,
+  Clock,
+  IdCard
 } from 'lucide-react-native';
 import * as SecureStore from 'expo-secure-store';
 import { format } from 'date-fns';
@@ -51,9 +56,10 @@ type User = {
 type UserListItemProps = {
   user: User;
   onPress: () => void;
+  isApprovedTab: boolean;
 };
 
-const UserListItem = ({ user, onPress }: UserListItemProps) => {
+const UserListItem = ({ user, onPress, isApprovedTab }: UserListItemProps) => {
   const status = user.isApproved ? 'active' : 'pending';
   
   return (
@@ -66,23 +72,37 @@ const UserListItem = ({ user, onPress }: UserListItemProps) => {
         <View style={styles.userInfo}>
           <Text style={styles.userName}>{user.username}</Text>
           <View style={styles.userDetails}>
-            <Text style={styles.userEmail}>{user.email}</Text>
-            <View style={styles.userRoleBadge}>
-              <Text style={styles.userRoleText}>
-                {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
-              </Text>
-            </View>
+            <Text style={styles.userEmail} numberOfLines={1} ellipsizeMode="tail">
+              {user.email}
+            </Text>
           </View>
         </View>
         
-        <View style={[
-          styles.statusBadge,
-          status === 'active' && styles.statusActive,
-          status === 'pending' && styles.statusPending,
-        ]}>
-          <Text style={styles.statusText}>
-            {status.charAt(0).toUpperCase() + status.slice(1)}
-          </Text>
+        <View style={styles.rightContent}>
+          <View style={[
+            styles.userRoleBadge,
+            user.role === 'driver' && styles.driverBadge,
+            user.role === 'admin' && styles.adminBadge,
+          ]}>
+            <Text style={styles.userRoleText}>
+              {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
+            </Text>
+          </View>
+          
+          <View style={[
+            styles.statusBadge,
+            status === 'active' && styles.statusActive,
+            status === 'pending' && styles.statusPending,
+          ]}>
+            {status === 'active' ? (
+              <Check size={14} color="#34C759" />
+            ) : (
+              <Clock size={14} color="#FF9500" />
+            )}
+            <Text style={styles.statusText}>
+              {status.charAt(0).toUpperCase() + status.slice(1)}
+            </Text>
+          </View>
         </View>
         
         <ChevronRight size={20} color="#757575" />
@@ -90,7 +110,6 @@ const UserListItem = ({ user, onPress }: UserListItemProps) => {
     </TouchableOpacity>
   );
 };
-
 export default function UsersScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
@@ -102,6 +121,8 @@ export default function UsersScreen() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending'>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState<'pending' | 'approved'>('pending');
   
   const roleOptions = [
     { id: 'all', label: 'All Roles' },
@@ -118,7 +139,7 @@ export default function UsersScreen() {
   
   useEffect(() => {
     fetchUsers();
-  }, []);
+  }, [activeTab]);
   
   useEffect(() => {
     filterUsers();
@@ -129,7 +150,11 @@ export default function UsersScreen() {
       setIsLoading(true);
       const token = await SecureStore.getItemAsync('token');
       
-      const response = await fetch('https://herdrive.vercel.app/api/auth/pending-users', {
+      const endpoint = activeTab === 'pending' 
+        ? 'https://herdrive.vercel.app/api/auth/pending-users' 
+        : 'https://herdrive.vercel.app/api/auth/approved-users';
+      
+      const response = await fetch(endpoint, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -137,18 +162,23 @@ export default function UsersScreen() {
       });
       
       const data = await response.json();
-      console.log('Fetch Users Response:', data);
       
       if (!response.ok || !data.Status) {
         throw new Error(data.Message || 'Failed to fetch users');
       }
       
       setUsers(data.Data);
-    } catch (error:any) {
+    } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to fetch users');
     } finally {
       setIsLoading(false);
+      setRefreshing(false);
     }
+  };
+  
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchUsers();
   };
   
   const filterUsers = () => {
@@ -175,7 +205,7 @@ export default function UsersScreen() {
   
   const handleApproveReject = async (action: 'approve' | 'reject', feedback?: string) => {
     if (!selectedUser) return;
-    
+    console.log('Selected User:', selectedUser);
     try {
       setIsProcessing(true);
       const token = await SecureStore.getItemAsync('token');
@@ -188,64 +218,27 @@ export default function UsersScreen() {
         },
         body: JSON.stringify({ action, feedback }),
       });
-      
+      console.log(response)
       const data = await response.json();
-      
+      console.log(data)
       if (!response.ok || !data.Status) {
         throw new Error(data.Message || 'Action failed');
       }
       
       // Update local state
-      const updatedUsers = users.map(user => 
-        user._id === selectedUser._id 
-          ? { 
-              ...user, 
-              isApproved: action === 'approve', 
-              rejectionFeedback: action === 'reject' ? feedback : undefined 
-            } 
-          : user
-      );
-      
+      const updatedUsers = users.filter(user => user._id !== selectedUser._id);
       setUsers(updatedUsers);
-      setSelectedUser(prev => prev ? { 
-        ...prev, 
-        isApproved: action === 'approve', 
-        rejectionFeedback: action === 'reject' ? feedback : undefined 
-      } : null);
+      setSelectedUser(null);
+      setUserModalVisible(false);
       
       Alert.alert('Success', data.Message || `${selectedUser.role} ${action}ed successfully`);
-    } catch (error:any) {
+    } catch (error: any) {
       Alert.alert('Error', error.message || 'Action failed');
     } finally {
       setIsProcessing(false);
     }
   };
   
-  const fetchApprovedUsers = async () => {
-    try {
-      setIsLoading(true);
-      const token = await SecureStore.getItemAsync('token');
-      
-      const response = await fetch('https://herdrive.vercel.app/api/auth/approved-users', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      });
-      
-      const data = await response.json();
-      
-      if (!response.ok || !data.Status) {
-        throw new Error(data.Message || 'Failed to fetch approved users');
-      }
-      
-      setUsers(data.Data);
-    } catch (error:any) {
-      Alert.alert('Error', error.message || 'Failed to fetch approved users');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -258,6 +251,38 @@ export default function UsersScreen() {
           onPress={() => setFilterModalVisible(true)}
         >
           <Filter size={24} color="#34C759" />
+        </TouchableOpacity>
+      </View>
+      
+      <View style={styles.tabContainer}>
+        <TouchableOpacity
+          style={[
+            styles.tabButton,
+            activeTab === 'pending' && styles.activeTab
+          ]}
+          onPress={() => setActiveTab('pending')}
+        >
+          <Text style={[
+            styles.tabText,
+            activeTab === 'pending' && styles.activeTabText
+          ]}>
+            Pending Users
+          </Text>
+        </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[
+            styles.tabButton,
+            activeTab === 'approved' && styles.activeTab
+          ]}
+          onPress={() => setActiveTab('approved')}
+        >
+          <Text style={[
+            styles.tabText,
+            activeTab === 'approved' && styles.activeTabText
+          ]}>
+            Approved Users
+          </Text>
         </TouchableOpacity>
       </View>
       
@@ -282,14 +307,25 @@ export default function UsersScreen() {
             <UserListItem 
               user={item} 
               onPress={() => handleUserPress(item)}
+              isApprovedTab={activeTab === 'approved'}
             />
           )}
           keyExtractor={(item) => item._id}
           contentContainerStyle={styles.listContainer}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#34C759']}
+              tintColor="#34C759"
+            />
+          }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Text style={styles.emptyStateText}>No users found</Text>
+              <Text style={styles.emptyStateText}>
+                {activeTab === 'pending' ? 'No pending users found' : 'No approved users found'}
+              </Text>
             </View>
           }
         />
@@ -460,6 +496,12 @@ export default function UsersScreen() {
                   <Text style={styles.userDetailLabel}>Phone:</Text>
                   <Text style={styles.userDetailValue}>{selectedUser.phone || 'N/A'}</Text>
                 </View>
+
+                <View style={styles.userDetailItem}>
+                  <IdCard size={18} color="#757575" />
+                  <Text style={styles.userDetailLabel}>CNIC:</Text>
+                  <Text style={styles.userDetailValue}>{selectedUser.cnic}</Text>
+                </View>
                 
                 <View style={styles.userDetailItem}>
                   <Calendar size={18} color="#757575" />
@@ -497,18 +539,11 @@ export default function UsersScreen() {
                   </>
                 )}
                 
-                {!selectedUser.isApproved && selectedUser.rejectionFeedback && (
-                  <View style={styles.rejectionFeedback}>
-                    <Text style={styles.rejectionFeedbackTitle}>Rejection Feedback:</Text>
-                    <Text style={styles.rejectionFeedbackText}>
-                      {selectedUser.rejectionFeedback}
-                    </Text>
-                  </View>
-                )}
+                
               </View>
               
               <View style={styles.userActions}>
-                {!selectedUser.isApproved && (
+                {activeTab === 'pending' && !selectedUser.isApproved ? (
                   <>
                     <TouchableOpacity 
                       style={[styles.userActionButton, styles.approveButton]}
@@ -518,43 +553,51 @@ export default function UsersScreen() {
                       {isProcessing ? (
                         <ActivityIndicator color="#FFFFFF" />
                       ) : (
-                        <Text style={styles.approveButtonText}>Approve User</Text>
+                        <>
+                          <Check size={18} color="#FFFFFF" style={styles.buttonIcon} />
+                          <Text style={styles.approveButtonText}>Approve</Text>
+                        </>
                       )}
                     </TouchableOpacity>
                     
                     <TouchableOpacity 
                       style={[styles.userActionButton, styles.rejectButton]}
-                      onPress={() => {
-                        Alert.prompt(
-                          'Rejection Feedback',
-                          'Please provide feedback for the rejection:',
-                          [
-                            { text: 'Cancel', style: 'cancel' },
-                            { 
-                              text: 'Submit', 
-                              onPress: (feedback) => handleApproveReject('reject', feedback) 
-                            },
-                          ],
-                          'plain-text',
-                          '',
-                          // { placeholder: 'Enter feedback...' }
-                        );
-                      }}
+                      onPress={() => handleApproveReject('reject')}
                       disabled={isProcessing}
                     >
-                      <Text style={styles.rejectButtonText}>Reject User</Text>
+                      {isProcessing ? (
+                        <ActivityIndicator color="#FFFFFF" />
+                      ) : (
+                        <>
+                      <X size={18} color="#FFFFFF" style={styles.buttonIcon} />
+                      <Text style={styles.rejectButtonText}>Reject</Text>
+                        </>
+                      )}
                     </TouchableOpacity>
                   </>
-                )}
-                
-                {selectedUser.isApproved && (
+                ) : (
                   <TouchableOpacity 
-                    style={[styles.userActionButton, styles.editButton]}
-                    onPress={() => {
-                      // Navigation to edit screen would go here
-                    }}
+                    style={[styles.userActionButton, styles.deleteButton]}
+                    // onPress={() => {
+                    //   Alert.alert(
+                    //     'Delete User',
+                    //     'Are you sure you want to delete this user?',
+                    //     [
+                    //       { text: 'Cancel', style: 'cancel' },
+                    //       { text: 'Delete', onPress: handleDeleteUser, style: 'destructive' },
+                    //     ]
+                    //   );
+                    // }}
+                    disabled={isProcessing}
                   >
-                    <Text style={styles.editButtonText}>Edit User</Text>
+                    {isProcessing ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Trash2 size={18} color="#FFFFFF" style={styles.buttonIcon} />
+                        <Text style={styles.deleteButtonText}>Delete User</Text>
+                      </>
+                    )}
                   </TouchableOpacity>
                 )}
               </View>
@@ -588,12 +631,38 @@ const styles = StyleSheet.create({
   filterButton: {
     padding: 8,
   },
+  tabContainer: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 16,
+    borderRadius: 8,
+    backgroundColor: '#F0F0F0',
+    overflow: 'hidden',
+  },
+  tabButton: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  activeTab: {
+    backgroundColor: '#34C759',
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#757575',
+  },
+  activeTabText: {
+    color: '#FFFFFF',
+  },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8F8F8',
     marginHorizontal: 16,
-    marginVertical: 16,
+    marginVertical: 8,
     paddingHorizontal: 16,
     height: 48,
     borderRadius: 12,
@@ -608,6 +677,46 @@ const styles = StyleSheet.create({
     height: '100%',
     fontSize: 16,
     color: '#212121',
+  },
+  listItemContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    flex: 1,
+  },
+  userInfo: {
+    flex: 1,
+    marginRight: 8,
+    minWidth: 0, // This prevents flex items from overflowing
+  },
+  userDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  userEmail: {
+    fontSize: 14,
+    color: '#757575',
+    flexShrink: 1, // Allows text to truncate properly
+  },
+  rightContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  userRoleBadge: {
+    backgroundColor: '#E0E0E0',
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    marginRight: 8,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   listContainer: {
     paddingHorizontal: 16,
@@ -637,11 +746,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 1,
   },
-  listItemContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-  },
   userAvatar: {
     width: 40,
     height: 40,
@@ -651,40 +755,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
-  userInfo: {
-    flex: 1,
-  },
   userName: {
     fontSize: 16,
     fontWeight: '600',
     color: '#212121',
     marginBottom: 4,
   },
-  userDetails: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  driverBadge: {
+    backgroundColor: '#FFCC00',
   },
-  userEmail: {
-    fontSize: 14,
-    color: '#757575',
-    marginRight: 8,
-  },
-  userRoleBadge: {
-    backgroundColor: '#E0E0E0',
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+  adminBadge: {
+    backgroundColor: '#34C759',
   },
   userRoleText: {
     fontSize: 12,
     color: '#424242',
     fontWeight: '500',
-  },
-  statusBadge: {
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginRight: 12,
   },
   statusActive: {
     backgroundColor: '#E7F8EE',
@@ -695,6 +781,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 12,
     fontWeight: '500',
+    marginLeft: 4,
   },
   modalOverlay: {
     flex: 1,
@@ -828,15 +915,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#FFFFFF',
   },
-  driverBadge: {
-    backgroundColor: '#FFCC00',
-  },
-  adminBadge: {
-    backgroundColor: '#34C759',
-  },
-  // userInfo: {
-  //   flex: 1,
-  // },
   userNameLarge: {
     fontSize: 22,
     fontWeight: '600',
@@ -854,12 +932,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#9E9E9E',
     marginRight: 6,
   },
-  // statusActive: {
-  //   backgroundColor: '#34C759',
-  // },
-  // statusPending: {
-  //   backgroundColor: '#FFCC00',
-  // },
   userStatus: {
     fontSize: 14,
     color: '#757575',
@@ -907,13 +979,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   userActionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
     flex: 1,
     marginHorizontal: 4,
+  },
+  buttonIcon: {
+    marginRight: 8,
   },
   approveButton: {
     backgroundColor: '#34C759',
@@ -931,12 +1007,12 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#FFFFFF',
   },
-  editButton: {
-    backgroundColor: '#F0F0F0',
+  deleteButton: {
+    backgroundColor: '#FF3B30',
   },
-  editButtonText: {
+  deleteButtonText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#212121',
+    color: '#FFFFFF',
   },
 });

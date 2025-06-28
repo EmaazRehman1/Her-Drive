@@ -177,7 +177,7 @@ export default function RoleSelectionScreen() {
           </TouchableOpacity>
 
           {/* Admin Role Card */}
-          <TouchableOpacity 
+          {/* <TouchableOpacity 
             style={styles.roleCard}
             onPress={() => handleRoleSelection('admin')}
           >
@@ -188,7 +188,7 @@ export default function RoleSelectionScreen() {
             <Text style={styles.roleDescription}>
               Manage users, monitor rides, and analyze platform data
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
       </View>
 
