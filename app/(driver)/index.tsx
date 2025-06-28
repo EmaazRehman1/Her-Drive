@@ -34,20 +34,7 @@ const INITIAL_REGION = {
 
 import { BASE_URL } from '@/env';
 import * as SecureStore from 'expo-secure-store';
-// Sample ride request data
-// const sampleRideRequest = {
-//   id: 'ride-123',
-//   passengerName: 'Michael Brown',
-//   passengerRating: 4.8,
-//   passengerPhoto:
-//     'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=600',
-//   pickupLocation: '123 Market Street, San Francisco',
-//   dropoffLocation: 'San Francisco International Airport',
-//   estimatedDistance: '18.5 mi',
-//   estimatedDuration: '32 min',
-//   fare: 42.5,
-//   rideType: 'Standard',
-// };
+
 
 export default function DriverHomeScreen() {
   const [isOnline, setIsOnline] = useState(false);
@@ -222,6 +209,8 @@ export default function DriverHomeScreen() {
     setIsFetchingRides(true);
     try {
       const token = await SecureStore.getItemAsync('token');
+      console.log('Fetching rides with token:', token);
+      
       const response = await fetch(
         `${BASE_URL}/ride/available?latitude=${location.latitude}&longitude=${location.longitude}`,
         {
@@ -230,13 +219,13 @@ export default function DriverHomeScreen() {
           }
         }
       );
-      console.log('Available Rides Response:', response);
+      // console.log('Available Rides Response:', response);
 
       
       const data = await response.json();
       console.log('Available Rides Data:', data);
       if (!response.ok) {
-        throw new Error('Failed to fetch rides');
+        throw new Error('Failed to fetch rides',token);
       }
       setAvailableRides(data);
 
@@ -248,7 +237,7 @@ export default function DriverHomeScreen() {
       }
 
     } catch (error) {
-      console.error('Error fetching rides:', error);
+      // console.error('Error fetching rides:', error);
     } finally {
       setIsFetchingRides(false);
     }

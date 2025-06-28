@@ -24,7 +24,7 @@ import { EarningsHistoryItem } from '@/components/driver/EarningsHistoryItem';
 const { width } = Dimensions.get('window');
 
 // Sample earnings data
-const earningsData = {
+const earningsData:any = {
   daily: [48.25, 75.50, 62.15, 83.75, 55.90, 92.30, 70.25],
   weekly: [350.80, 425.35, 380.75, 460.25],
   monthly: [1650.25, 1820.30, 1945.50, 1730.75, 1890.10, 2050.25],

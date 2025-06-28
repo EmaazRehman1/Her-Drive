@@ -100,7 +100,7 @@ export const getAvailableRides = async () => {
     throw new Error('Not authenticated');
   }
 
-  const response = await axios.get(`${BASE_URL}/api/rides/driver/available`, {
+  const response = await axios.get(`${BASE_URL}/api/ride/available`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
