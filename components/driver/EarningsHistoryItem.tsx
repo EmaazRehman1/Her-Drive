@@ -12,17 +12,18 @@ interface RideHistoryItemProps {
     type: string;
     duration: string;
     distance: string;
+    estimatedFare:string;
   };
 }
 
-export function EarningsHistoryItem({ ride }: RideHistoryItemProps) {
+export function EarningsHistoryItem({ ride }: RideHistoryItemProps | any) {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.date}>
           {format(new Date(ride.date), 'MMM d, h:mm a')}
         </Text>
-        <Text style={styles.fare}>${ride.fare.toFixed(2)}</Text>
+        <Text style={styles.fare}>${ride.fare}</Text>
       </View>
       
       <View style={styles.tripDetails}>

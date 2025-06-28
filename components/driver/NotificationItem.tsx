@@ -22,7 +22,7 @@ interface NotificationItemProps {
   onPress: () => void;
 }
 
-export function NotificationItem({ notification, onPress }: NotificationItemProps) {
+export function NotificationItem({ notification, onPress }: NotificationItemProps | any) {
   const getIcon = () => {
     switch (notification.type) {
       case 'promotion':

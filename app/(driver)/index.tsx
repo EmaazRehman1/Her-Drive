@@ -8,10 +8,12 @@ import {
   Animated,
   Alert,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
+import MapViewDirections from 'react-native-maps-directions';
 import {
   Navigation,
   Clock,
@@ -22,43 +24,155 @@ import {
   Phone,
   MessageSquare,
   ChevronRight,
+  User,
+  Car,
+  Flag,
+  CheckCircle,
 } from 'lucide-react-native';
 import { RideRequest } from '@/components/driver/RideRequest';
 import * as Location from 'expo-location';
-const INITIAL_REGION = {
-  latitude: 37.78825,
-  longitude: -122.4324,
-  latitudeDelta: 0.0922,
-  longitudeDelta: 0.0421,
-};
-
 import { BASE_URL } from '@/env';
 import * as SecureStore from 'expo-secure-store';
+import { FlatList } from 'react-native';
 
+interface Ride {
+  _id: string;
+  passengerId: {
+    _id: string;
+    name: string;
+    rating: number;
+    isGirl: boolean;
+    phone?: string;
+    photo?: string;
+  };
+  driverId?: {
+    _id: string;
+    name: string;
+    rating: number;
+    phone?: string;
+    carModel?: string;
+  };
+  source: {
+    coordinates: [number, number];
+    address: string;
+  };
+  destination: {
+    coordinates: [number, number];
+    address: string;
+  };
+  fare: number;
+  estimatedDistance: string;
+  estimatedDuration: string;
+  status: 'pending' | 'accepted' | 'driver_arrived' | 'started' | 'completed' | 'cancelled';
+  createdAt: string;
+  acceptedAt?: string;
+  arrivedAt?: string;
+  timeStarted?: string;
+  timeEnded?: string;
+}
 
 export default function DriverHomeScreen() {
   const [isOnline, setIsOnline] = useState(false);
   const [showRideRequest, setShowRideRequest] = useState(false);
-  const [activeRide, setActiveRide] = useState(null);
-  const [rideStatus, setRideStatus] = useState(''); // 'accepted', 'arrived', 'inProgress', 'completed'
+  const [activeRide, setActiveRide] = useState<Ride | any>(null);
   const bottomSheetHeight = useRef(new Animated.Value(0)).current;
   const requestTimerAnim = useRef(new Animated.Value(1)).current;
   const mapRef = useRef<MapView>(null);
-  const [availableRides, setAvailableRides] = useState([]);
+  const [availableRides, setAvailableRides] = useState<Ride[]>([]);
   const [isFetchingRides, setIsFetchingRides] = useState(false);
-  const [location, setLocation] = useState(null);
+  const [currentLocation, setCurrentLocation] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [routeCoordinates, setRouteCoordinates] = useState([]);
+  const GOOGLE_MAPS_APIKEY = "AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM";
 
+  // Get current location when component mounts
   useEffect(() => {
-    if (isOnline) {
-      const timer = setTimeout(() => {
-        setShowRideRequest(true);
-        animateBottomSheet(400);
-        startRequestTimer();
-      }, 3000);
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission denied', 'Location permission is required to use this app');
+        setLocationPermissionDenied(true);
+        return;
+      }
 
-      return () => clearTimeout(timer);
+      const location = await Location.getCurrentPositionAsync({});
+      setCurrentLocation({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+      });
+      
+      // Watch for location updates
+      const locationSubscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          distanceInterval: 100, // Update every 100 meters
+        },
+        (newLocation) => {
+          setCurrentLocation({
+            latitude: newLocation.coords.latitude,
+            longitude: newLocation.coords.longitude,
+          });
+        }
+      );
+
+      return () => {
+        if (locationSubscription) {
+          locationSubscription.remove();
+        }
+      };
+    })();
+  }, []);
+
+  // Handle online/offline status and ride fetching
+  useEffect(() => {
+    let intervalId: NodeJS.Timeout | any;
+
+    if (isOnline && currentLocation) {
+      // Fetch immediately
+      fetchAvailableRides();
+      // Then every 10 seconds
+      intervalId = setInterval(fetchAvailableRides, 10000);
+    } else {
+      setAvailableRides([]);
+      setShowRideRequest(false);
+      animateBottomSheet(0);
     }
-  }, [isOnline]);
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [isOnline, currentLocation]);
+
+  // Check for active ride when component mounts
+  useEffect(() => {
+    const checkActiveRide = async () => {
+      try {
+        const token = await SecureStore.getItemAsync('token');
+        const response = await fetch(`${BASE_URL}/ride/active`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          if (data) {
+            setActiveRide(data);
+            animateBottomSheet(300);
+            setIsOnline(true);
+          }
+        }
+      } catch (error) {
+        console.error('Error checking active ride:', error);
+      }
+    };
+
+    checkActiveRide();
+  }, []);
 
   const animateBottomSheet = (toValue: number) => {
     Animated.spring(bottomSheetHeight, {
@@ -74,7 +188,6 @@ export default function DriverHomeScreen() {
       duration: 15000,
       useNativeDriver: false,
     }).start(() => {
-      // If timer completes and ride isn't accepted
       if (showRideRequest && !activeRide) {
         setShowRideRequest(false);
         animateBottomSheet(0);
@@ -87,161 +200,367 @@ export default function DriverHomeScreen() {
     requestTimerAnim.setValue(1);
   };
 
-  // const handleToggleOnline = () => {
-  //   setIsOnline(!isOnline);
-  //   if (!isOnline) {
-  //     // Coming online
-  //   } else {
-  //     // Going offline
-  //     setShowRideRequest(false);
-  //     setActiveRide(null);
-  //     setRideStatus('');
-  //     animateBottomSheet(0);
-  //   }
-  // };
-  useEffect(() => {
-    let intervalId;
-
-    if (isOnline && !activeRide) {
-      // Fetch immediately and then every 10 seconds
-      fetchAvailableRides();
-      intervalId = setInterval(fetchAvailableRides, 10000);
+  const handleToggleOnline = () => {
+    if (locationPermissionDenied) {
+      Alert.alert(
+        'Location Required',
+        'You need to enable location services to go online',
+        [
+          {
+            text: 'Cancel',
+            style: 'cancel',
+          },
+          {
+            text: 'Open Settings',
+            onPress: () => Location.requestForegroundPermissionsAsync(),
+          },
+        ]
+      );
+      return;
     }
-
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-    };
-  }, [isOnline, activeRide, location]);
-
-
-  const handleToggleOnline = async () => {
-    const newOnlineStatus = !isOnline;
-    setIsOnline(newOnlineStatus);
-
-    if (newOnlineStatus) {
-      // Get current location when going online
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted') {
-          Alert.alert('Permission denied', 'Location permission is required to find rides');
-          setIsOnline(false);
-          return;
-        }
-
-        const currentLocation = await Location.getCurrentPositionAsync({});
-        setLocation({
-          latitude: currentLocation.coords.latitude,
-          longitude: currentLocation.coords.longitude
-        });
-
-        // Start polling for rides
-        fetchAvailableRides();
-      } catch (error) {
-        console.error('Error getting location:', error);
-        setIsOnline(false);
-      }
-    } else {
-      // Going offline - cleanup
-      setShowRideRequest(false);
-      setActiveRide(null);
-      setAvailableRides([]);
-      animateBottomSheet(0);
-    }
+    setIsOnline(!isOnline);
   };
 
-  const handleAcceptRide = () => {
-    setShowRideRequest(false);
-    // setActiveRide(sampleRideRequest);
-    setRideStatus('accepted');
-    animateBottomSheet(300);
-    resetRequestTimer();
+  const handleAcceptRide = async (ride: Ride) => {
+    try {
+      setIsUpdatingStatus(true);
+      const token = await SecureStore.getItemAsync('token');
+      const response = await fetch(`${BASE_URL}/ride/${ride._id}/accept`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to accept ride');
+      }
+
+      const updatedRide = await response.json();
+      setActiveRide(updatedRide);
+      setShowRideRequest(false);
+      animateBottomSheet(300);
+      resetRequestTimer();
+    } catch (error:any) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
   };
 
   const handleDeclineRide = () => {
     setShowRideRequest(false);
     animateBottomSheet(0);
     resetRequestTimer();
-    Alert.alert(
-      'Ride Declined',
-      "You've declined this ride. We'll notify the passenger and find another driver."
-    );
   };
 
-  const handleArriveAtPickup = () => {
-    setRideStatus('arrived');
-  };
-
-  const handleStartRide = () => {
-    setRideStatus('inProgress');
-  };
-
-  const handleCompleteRide = () => {
-    setRideStatus('completed');
-
-    Alert.alert(
-      'Ride Completed',
-      'The ride has been completed successfully. Thanks for using RideZen!',
-      [
-        {
-          text: 'Rate Passenger',
-          onPress: () => {
-            // Handle rating
-            setActiveRide(null);
-            setRideStatus('');
-            animateBottomSheet(0);
-          },
+  const handleArriveAtPickup = async () => {
+    if (!activeRide) return;
+    
+    try {
+      setIsUpdatingStatus(true);
+      const token = await SecureStore.getItemAsync('token');
+      const response = await fetch(`${BASE_URL}/ride/${activeRide._id}/arrived`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
-        {
-          text: 'Close',
-          onPress: () => {
-            setActiveRide(null);
-            setRideStatus('');
-            animateBottomSheet(0);
-          },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update ride status');
+      }
+
+      const updatedRide = await response.json();
+      setActiveRide(updatedRide);
+    } catch (error:any) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleStartRide = async () => {
+    if (!activeRide) return;
+    
+    try {
+      setIsUpdatingStatus(true);
+      const token = await SecureStore.getItemAsync('token');
+      const response = await fetch(`${BASE_URL}/ride/${activeRide._id}/start`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
         },
-      ]
-    );
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to start ride');
+      }
+
+      const updatedRide = await response.json();
+      setActiveRide(updatedRide);
+    } catch (error:any) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleCompleteRide = async () => {
+    if (!activeRide) return;
+    
+    try {
+      setIsUpdatingStatus(true);
+      const token = await SecureStore.getItemAsync('token');
+      const response = await fetch(`${BASE_URL}/ride/${activeRide._id}/complete`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          actualFare: activeRide.fare // In a real app, you might calculate or adjust this
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to complete ride');
+      }
+
+      const updatedRide = await response.json();
+      setActiveRide(updatedRide);
+      
+      // After a delay, reset the ride
+      setTimeout(() => {
+        setActiveRide(null);
+        animateBottomSheet(0);
+      }, 3000);
+    } catch (error:any) {
+      Alert.alert('Error', error.message);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
   };
 
   const fetchAvailableRides = async () => {
-    if (!isOnline || !location) return;
+    if (!isOnline || !currentLocation || activeRide) return;
 
     setIsFetchingRides(true);
     try {
       const token = await SecureStore.getItemAsync('token');
-      console.log('Fetching rides with token:', token);
-      
       const response = await fetch(
-        `${BASE_URL}/ride/available?latitude=${location.latitude}&longitude=${location.longitude}`,
+        `${BASE_URL}/ride/available?latitude=${currentLocation.latitude}&longitude=${currentLocation.longitude}`,
         {
           headers: {
-            'Authorization': `Bearer ${token}`
-          }
+            Authorization: `Bearer ${token}`,
+          },
         }
       );
-      // console.log('Available Rides Response:', response);
 
-      
+      if (!response.ok) throw new Error('Failed to fetch rides');
+
       const data = await response.json();
-      console.log('Available Rides Data:', data);
-      if (!response.ok) {
-        throw new Error('Failed to fetch rides',token);
-      }
       setAvailableRides(data);
 
-      // Automatically show the first ride request if available
       if (data.length > 0 && !activeRide && !showRideRequest) {
         setShowRideRequest(true);
         animateBottomSheet(400);
         startRequestTimer();
       }
-
     } catch (error) {
-      // console.error('Error fetching rides:', error);
+      console.error('Error fetching rides:', error);
     } finally {
       setIsFetchingRides(false);
     }
   };
+
+  const renderRideItem = ({ item }: { item: Ride }) => (
+    <View style={styles.rideItemContainer}>
+      <RideRequest
+        request={{
+          passengerName: item.passengerId.name,
+          passengerRating: item.passengerId.rating,
+          pickupLocation: item.source.address,
+          dropoffLocation: item.destination.address,
+          estimatedDistance: item.estimatedDistance,
+          estimatedDuration: item.estimatedDuration,
+          fare: item.fare,
+          passengerPhoto: item.passengerId.photo || '',
+        }}
+      />
+      <View style={styles.rideItemActions}>
+        <TouchableOpacity
+          style={styles.declineButton}
+          onPress={handleDeclineRide}
+        >
+          <X size={24} color="#FF3B30" />
+          <Text style={styles.declineButtonText}>Decline</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.acceptButton}
+          onPress={() => handleAcceptRide(item)}
+          disabled={isUpdatingStatus}
+        >
+          {isUpdatingStatus ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <>
+              <Check size={24} color="#FFFFFF" />
+              <Text style={styles.acceptButtonText}>Accept</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  const renderActiveRide = () => {
+    if (!activeRide) return null;
+
+    const pickupCoords = {
+      latitude: activeRide.source.coordinates[1],
+      longitude: activeRide.source.coordinates[0],
+    };
+
+    const destinationCoords = {
+      latitude: activeRide.destination.coordinates[1],
+      longitude: activeRide.destination.coordinates[0],
+    };
+
+    return (
+      <View style={styles.activeRideContainer}>
+        <View style={styles.rideHeader}>
+          <View style={styles.passengerInfo}>
+            {activeRide.passengerId.photo ? (
+              <Image
+                source={{ uri: activeRide.passengerId.photo }}
+                style={styles.passengerPhoto}
+              />
+            ) : (
+              <View style={styles.passengerPhotoPlaceholder}>
+                <User size={24} color="#FFFFFF" />
+              </View>
+            )}
+            <View>
+              <Text style={styles.passengerName}>{activeRide.passengerId.name}</Text>
+              <Text style={styles.rideStatus}>
+                {activeRide.status === 'accepted' && 'On the way to pickup'}
+                {activeRide.status === 'driver_arrived' && 'Arrived at pickup'}
+                {activeRide.status === 'started' && 'Trip in progress'}
+                {activeRide.status === 'completed' && 'Trip completed'}
+              </Text>
+            </View>
+          </View>
+          
+          <View style={styles.contactButtons}>
+            <TouchableOpacity style={styles.contactButton}>
+              <Phone size={20} color="#34C759" />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.contactButton}>
+              <MessageSquare size={20} color="#34C759" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.rideDetails}>
+          <View style={styles.rideDetailRow}>
+            <MapPin size={16} color="#666" />
+            <Text style={styles.rideDetailText}>{activeRide.source.address}</Text>
+          </View>
+          <View style={styles.rideDetailRow}>
+            <Flag size={16} color="#666" />
+            <Text style={styles.rideDetailText}>{activeRide.destination.address}</Text>
+          </View>
+          <View style={styles.rideDetailRow}>
+            <DollarSign size={16} color="#666" />
+            <Text style={styles.rideDetailText}>${activeRide.estimatedFare}</Text>
+          </View>
+        </View>
+
+        {activeRide.status === 'accepted' && (
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={handleArriveAtPickup}
+            disabled={isUpdatingStatus}
+          >
+            {isUpdatingStatus ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.actionButtonText}>I've Arrived</Text>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {activeRide.status === 'driver_arrived' && (
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={handleStartRide}
+            disabled={isUpdatingStatus}
+          >
+            {isUpdatingStatus ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.actionButtonText}>Start Ride</Text>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {activeRide.status === 'started' && (
+          <TouchableOpacity
+            style={styles.actionButton}
+            onPress={handleCompleteRide}
+            disabled={isUpdatingStatus}
+          >
+            {isUpdatingStatus ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.actionButtonText}>Complete Ride</Text>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {activeRide.status === 'completed' && (
+          <View style={styles.completedRide}>
+            <CheckCircle size={48} color="#34C759" />
+            <Text style={styles.completedText}>Ride Completed</Text>
+            <Text style={styles.fareText}>${activeRide.fare.toFixed(2)}</Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  if (locationPermissionDenied) {
+    return (
+      <View style={styles.permissionDeniedContainer}>
+        <Text style={styles.permissionDeniedText}>
+          Location permission is required to use this app. Please enable location services in your settings.
+        </Text>
+        <TouchableOpacity
+          style={styles.permissionButton}
+          onPress={() => Location.requestForegroundPermissionsAsync()}
+        >
+          <Text style={styles.permissionButtonText}>Request Permission Again</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (!currentLocation) {
+    return (
+      <View style={styles.loadingContainer}>
+        <Text style={styles.loadingText}>Getting your location...</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -249,12 +568,69 @@ export default function DriverHomeScreen() {
       <MapView
         ref={mapRef}
         style={styles.map}
-        // provider={PROVIDER_GOOGLE}
-        initialRegion={INITIAL_REGION}
+        initialRegion={{
+          latitude: currentLocation.latitude,
+          longitude: currentLocation.longitude,
+          latitudeDelta: 0.0922,
+          longitudeDelta: 0.0421,
+        }}
+        region={{
+          latitude: currentLocation.latitude,
+          longitude: currentLocation.longitude,
+          latitudeDelta: 0.0922,
+          longitudeDelta: 0.0421,
+        }}
         showsUserLocation
         showsMyLocationButton
       >
-        <Marker coordinate={{ latitude: 37.78825, longitude: -122.4324 }} />
+        {activeRide && (
+          <>
+            <Marker
+              coordinate={{
+                latitude: activeRide.source.coordinates[1],
+                longitude: activeRide.source.coordinates[0],
+              }}
+              title="Pickup"
+              pinColor="#34C759"
+            />
+            <Marker
+              coordinate={{
+                latitude: activeRide.destination.coordinates[1],
+                longitude: activeRide.destination.coordinates[0],
+              }}
+              title="Destination"
+              pinColor="#FF3B30"
+            />
+            
+            <MapViewDirections
+              origin={{
+                latitude: currentLocation.latitude,
+                longitude: currentLocation.longitude
+              }}
+              destination={
+                activeRide.status === 'accepted' || activeRide.status === 'driver_arrived' 
+                  ? {
+                      latitude: activeRide.source.coordinates[1],
+                      longitude: activeRide.source.coordinates[0]
+                    }
+                  : {
+                      latitude: activeRide.destination.coordinates[1],
+                      longitude: activeRide.destination.coordinates[0]
+                    }
+              }
+              apikey={GOOGLE_MAPS_APIKEY}
+              strokeWidth={4}
+              strokeColor="#1a73e8"
+              optimizeWaypoints={true}
+              onReady={result => {
+                mapRef.current?.fitToCoordinates(result.coordinates, {
+                  edgePadding: { top: 100, right: 50, bottom: 300, left: 50 },
+                  animated: true,
+                });
+              }}
+            />
+          </>
+        )}
       </MapView>
 
       <SafeAreaView style={styles.overlay} pointerEvents="box-none">
@@ -269,6 +645,7 @@ export default function DriverHomeScreen() {
               ios_backgroundColor="#E0E0E0"
               onValueChange={handleToggleOnline}
               value={isOnline}
+              disabled={!!activeRide}
             />
           </View>
 
@@ -282,13 +659,11 @@ export default function DriverHomeScreen() {
         </View>
       </SafeAreaView>
 
-      <Animated.View
-        style={[styles.bottomSheet, { height: bottomSheetHeight }]}
-      >
-        {/* {showRideRequest && availableRides.length > 0 && (
+      <Animated.View style={[styles.bottomSheet, { height: bottomSheetHeight }]}>
+        {showRideRequest && availableRides.length > 0 && (
           <View style={styles.rideRequestContainer}>
             <View style={styles.requestHeader}>
-              <Text style={styles.requestTitle}>New Ride Request</Text>
+              <Text style={styles.requestTitle}>New Ride Requests ({availableRides.length})</Text>
               <Animated.View
                 style={[
                   styles.requestTimerBar,
@@ -301,243 +676,18 @@ export default function DriverHomeScreen() {
                 ]}
               />
             </View>
-            
-            <RideRequest request={availableRides[0]} />
-           
 
-            <View style={styles.requestActions}>
-              <TouchableOpacity
-                style={styles.declineButton}
-                onPress={handleDeclineRide}
-              >
-                <X size={24} color="#FF3B30" />
-                <Text style={styles.declineButtonText}>Decline</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.acceptButton}
-                onPress={handleAcceptRide}
-              >
-                <Check size={24} color="#FFFFFF" />
-                <Text style={styles.acceptButtonText}>Accept</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )} */}
-        {showRideRequest && (
-          <View style={styles.rideRequestContainer}>
-            <View style={styles.requestHeader}>
-              <Text style={styles.requestTitle}>
-                {availableRides.length > 0 ? 'New Ride Request' : 'No Rides Available'}
-              </Text>
-              {availableRides.length > 0 && (
-                <Animated.View
-                  style={[
-                    styles.requestTimerBar,
-                    {
-                      width: requestTimerAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: ['0%', '100%'],
-                      }),
-                    },
-                  ]}
-                />
-              )}
-            </View>
-
-            <RideRequest request={availableRides[0] || null} />
-
-            {availableRides.length > 0 && (
-              <View style={styles.requestActions}>
-                <TouchableOpacity
-                  style={styles.declineButton}
-                  onPress={handleDeclineRide}
-                >
-                  <X size={24} color="#FF3B30" />
-                  <Text style={styles.declineButtonText}>Decline</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.acceptButton}
-                  onPress={handleAcceptRide}
-                >
-                  <Check size={24} color="#FFFFFF" />
-                  <Text style={styles.acceptButtonText}>Accept</Text>
-                </TouchableOpacity>
-              </View>
-            )}
+            <FlatList
+              data={availableRides}
+              renderItem={renderRideItem}
+              keyExtractor={(item) => item._id}
+              contentContainerStyle={styles.ridesList}
+              showsVerticalScrollIndicator={false}
+            />
           </View>
         )}
-        {activeRide && (
-          <View style={styles.activeRideContainer}>
-            <View style={styles.rideStatusBar}>
-              <View
-                style={[
-                  styles.rideStatusDot,
-                  rideStatus !== 'accepted' ? styles.rideStatusCompleted : {},
-                ]}
-              />
-              <View
-                style={[
-                  styles.rideStatusLine,
-                  rideStatus !== 'accepted'
-                    ? styles.rideStatusLineCompleted
-                    : {},
-                ]}
-              />
-              <View
-                style={[
-                  styles.rideStatusDot,
-                  rideStatus === 'arrived' ||
-                    rideStatus === 'inProgress' ||
-                    rideStatus === 'completed'
-                    ? styles.rideStatusCompleted
-                    : {},
-                ]}
-              />
-              <View
-                style={[
-                  styles.rideStatusLine,
-                  rideStatus === 'inProgress' || rideStatus === 'completed'
-                    ? styles.rideStatusLineCompleted
-                    : {},
-                ]}
-              />
-              <View
-                style={[
-                  styles.rideStatusDot,
-                  rideStatus === 'completed' ? styles.rideStatusCompleted : {},
-                ]}
-              />
-            </View>
 
-            <View style={styles.rideStatusLabels}>
-              <Text style={styles.rideStatusLabel}>
-                {rideStatus === 'accepted' ? 'Drive to pickup' : 'Accepted'}
-              </Text>
-              <Text style={styles.rideStatusLabel}>
-                {rideStatus === 'arrived' ? 'Start ride' : 'At pickup'}
-              </Text>
-              <Text style={styles.rideStatusLabel}>
-                {rideStatus === 'inProgress' ? 'Complete ride' : 'Dropoff'}
-              </Text>
-            </View>
-
-            <View style={styles.activeRideInfo}>
-              <View style={styles.passengerInfo}>
-                <Image
-                  source={{ uri: activeRide.passengerPhoto }}
-                  style={styles.passengerPhoto}
-                />
-
-                <View style={styles.passengerDetails}>
-                  <Text style={styles.passengerName}>
-                    {activeRide.passengerName}
-                  </Text>
-                  <View style={styles.ratingContainer}>
-                    <Text style={styles.starIcon}>★</Text>
-                    <Text style={styles.ratingText}>
-                      {activeRide.passengerRating}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.contactActions}>
-                  <TouchableOpacity style={styles.contactButton}>
-                    <Phone size={18} color="#147EFB" />
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.contactButton}>
-                    <MessageSquare size={18} color="#147EFB" />
-                  </TouchableOpacity>
-                </View>
-              </View>
-
-              <View style={styles.tripDetails}>
-                <View style={styles.locationContainer}>
-                  <View style={styles.locationIconContainer}>
-                    <View
-                      style={[
-                        styles.locationDot,
-                        { backgroundColor: '#147EFB' },
-                      ]}
-                    />
-                  </View>
-                  <Text style={styles.locationText}>
-                    {activeRide.pickupLocation}
-                  </Text>
-                </View>
-
-                <View style={styles.locationLine} />
-
-                <View style={styles.locationContainer}>
-                  <View style={styles.locationIconContainer}>
-                    <View
-                      style={[
-                        styles.locationDot,
-                        { backgroundColor: '#FFCC00' },
-                      ]}
-                    />
-                  </View>
-                  <Text style={styles.locationText}>
-                    {activeRide.dropoffLocation}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.tripMetrics}>
-                <View style={styles.tripMetricItem}>
-                  <Clock size={16} color="#757575" />
-                  <Text style={styles.tripMetricText}>
-                    {activeRide.estimatedDuration}
-                  </Text>
-                </View>
-
-                <View style={styles.tripMetricItem}>
-                  <Navigation size={16} color="#757575" />
-                  <Text style={styles.tripMetricText}>
-                    {activeRide.estimatedDistance}
-                  </Text>
-                </View>
-
-                <View style={styles.tripMetricItem}>
-                  <DollarSign size={16} color="#757575" />
-                  <Text style={styles.tripMetricText}>
-                    ${activeRide.fare.toFixed(2)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {rideStatus === 'accepted' && (
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={handleArriveAtPickup}
-              >
-                <Text style={styles.actionButtonText}>Arrived at Pickup</Text>
-                <ChevronRight size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            )}
-
-            {rideStatus === 'arrived' && (
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={handleStartRide}
-              >
-                <Text style={styles.actionButtonText}>Start Ride</Text>
-                <ChevronRight size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            )}
-
-            {rideStatus === 'inProgress' && (
-              <TouchableOpacity
-                style={styles.actionButton}
-                onPress={handleCompleteRide}
-              >
-                <Text style={styles.actionButtonText}>Complete Ride</Text>
-                <Check size={20} color="#FFFFFF" />
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
+        {activeRide && renderActiveRide()}
       </Animated.View>
     </View>
   );
@@ -611,6 +761,20 @@ const styles = StyleSheet.create({
   rideRequestContainer: {
     flex: 1,
   },
+  ridesList: {
+    paddingBottom: 20,
+  },
+  rideItemContainer: {
+    marginBottom: 20,
+    backgroundColor: '#F5F5F5',
+    borderRadius: 12,
+    padding: 16,
+  },
+  rideItemActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 16,
+  },
   requestHeader: {
     marginBottom: 16,
   },
@@ -624,11 +788,6 @@ const styles = StyleSheet.create({
     height: 4,
     backgroundColor: '#FFCC00',
     borderRadius: 2,
-  },
-  requestActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 20,
   },
   declineButton: {
     flexDirection: 'row',
@@ -666,148 +825,69 @@ const styles = StyleSheet.create({
   activeRideContainer: {
     flex: 1,
   },
-  rideStatusBar: {
+  rideHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 40,
-    marginBottom: 8,
-  },
-  rideStatusDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: '#E0E0E0',
-    zIndex: 1,
-  },
-  rideStatusCompleted: {
-    backgroundColor: '#34C759',
-  },
-  rideStatusLine: {
-    height: 3,
-    backgroundColor: '#E0E0E0',
-    flex: 1,
-  },
-  rideStatusLineCompleted: {
-    backgroundColor: '#34C759',
-  },
-  rideStatusLabels: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  rideStatusLabel: {
-    fontSize: 12,
-    color: '#757575',
-    textAlign: 'center',
-    width: 80,
-  },
-  activeRideInfo: {
-    backgroundColor: '#F8F8F8',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 20,
+    marginBottom: 16,
   },
   passengerInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E0E0E0',
-    paddingBottom: 16,
   },
   passengerPhoto: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    marginRight: 12,
   },
-  passengerDetails: {
-    marginLeft: 12,
-    flex: 1,
+  passengerPhotoPlaceholder: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#34C759',
+    marginRight: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   passengerName: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '600',
     color: '#212121',
   },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  rideStatus: {
+    fontSize: 14,
+    color: '#666',
     marginTop: 4,
   },
-  starIcon: {
-    color: '#FFCC00',
-    fontSize: 14,
-    marginRight: 4,
-  },
-  ratingText: {
-    color: '#757575',
-    fontSize: 14,
-  },
-  contactActions: {
+  contactButtons: {
     flexDirection: 'row',
-    alignItems: 'center',
   },
   contactButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#E3F2FD',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F0F0F0',
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 8,
   },
-  tripDetails: {
-    marginBottom: 16,
+  rideDetails: {
+    marginBottom: 20,
   },
-  locationContainer: {
+  rideDetailRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 12,
   },
-  locationIconContainer: {
-    width: 20,
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  locationDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  locationText: {
-    fontSize: 14,
-    color: '#212121',
-    flex: 1,
-  },
-  locationLine: {
-    width: 2,
-    height: 20,
-    backgroundColor: '#E0E0E0',
-    marginLeft: 10,
-    marginBottom: 8,
-  },
-  tripMetrics: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: '#E0E0E0',
-    paddingTop: 16,
-  },
-  tripMetricItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  tripMetricText: {
+  rideDetailText: {
     fontSize: 14,
     color: '#212121',
     marginLeft: 8,
   },
   actionButton: {
-    backgroundColor: '#FFCC00',
-    flexDirection: 'row',
-    height: 56,
+    backgroundColor: '#34C759',
+    paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -816,11 +896,56 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
-    marginRight: 8,
   },
-  requestSubtitle: {
-    fontSize: 14,
-    color: '#757575',
-    marginBottom: 8,
+  completedRide: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+  },
+  completedText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#212121',
+    marginTop: 16,
+  },
+  fareText: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#212121',
+    marginTop: 8,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#212121',
+  },
+  permissionDeniedContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: '#FFFFFF',
+  },
+  permissionDeniedText: {
+    fontSize: 16,
+    color: '#212121',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  permissionButton: {
+    backgroundColor: '#FFCC00',
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    borderRadius: 8,
+  },
+  permissionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

@@ -91,7 +91,7 @@ export default function NotificationsScreen() {
     return notifications;
   };
   
-  const markAsRead = (id) => {
+  const markAsRead = (id:any) => {
     setNotifications(
       notifications.map(item => 
         item.id === id ? { ...item, read: true } : item
