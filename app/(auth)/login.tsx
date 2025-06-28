@@ -76,6 +76,7 @@ export default function LoginScreen() {
 
   const handleOtpVerify = async () => {
     setIsLoading(true);
+    setError('');
     try {
       const response = await fetch('https://herdrive.vercel.app/api/otp/validateOTP', {
         method: 'POST',
@@ -97,7 +98,8 @@ export default function LoginScreen() {
       setShowPasswordScreen(true);
 
     } catch (err: any) {
-      setError(err.message || 'OTP verification failed');
+      setError(err.Message || 'OTP verification failed');
+      console.error('Error verifying OTP:', err);
     } finally {
       setIsLoading(false);
     }
@@ -236,7 +238,7 @@ export default function LoginScreen() {
                   value={otp}
                   onChangeText={setOtp}
                   keyboardType="number-pad"
-                  maxLength={6}
+                  maxLength={4}
                 />
               </View>
 
