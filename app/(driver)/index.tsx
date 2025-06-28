@@ -158,6 +158,8 @@ export default function DriverHomeScreen() {
           },
         });
 
+        console.log('Checking active ride:', response);
+
         if (response.ok) {
           const data = await response.json();
           if (data) {
@@ -173,6 +175,27 @@ export default function DriverHomeScreen() {
 
     checkActiveRide();
   }, []);
+
+
+  useEffect(() => {
+  const checkActiveRide = async () => {
+    try {
+      const ongoingRideData = await fetchOngoingRide();
+      if (ongoingRideData?.hasActiveRide && ongoingRideData.ride) {
+        setActiveRide(ongoingRideData.ride);
+        animateBottomSheet(300);
+        setIsOnline(true);
+
+        if (ongoingRideData.ride.status === 'started') {
+        }
+      }
+    } catch (error) {
+      console.error('Error checking active ride:', error);
+    }
+  };
+
+  checkActiveRide();
+}, []);
 
   const animateBottomSheet = (toValue: number) => {
     Animated.spring(bottomSheetHeight, {
@@ -220,6 +243,30 @@ export default function DriverHomeScreen() {
     }
     setIsOnline(!isOnline);
   };
+
+  const fetchOngoingRide = async () => {
+  try {
+    const token = await SecureStore.getItemAsync('token');
+    console.log('Fetching ongoing ride with token:', token);
+    const response = await fetch(`${BASE_URL}/ride/driver/ongoing`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    console.log('Fetching ongoing ride:', response);
+
+    if (!response.ok) {
+      throw new Error('Failed to fetch ongoing ride');
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error fetching ongoing ride:', error);
+    return null;
+  }
+};
 
   const handleAcceptRide = async (ride: Ride) => {
     try {
@@ -531,7 +578,7 @@ export default function DriverHomeScreen() {
           <View style={styles.completedRide}>
             <CheckCircle size={48} color="#34C759" />
             <Text style={styles.completedText}>Ride Completed</Text>
-            <Text style={styles.fareText}>${activeRide.fare.toFixed(2)}</Text>
+            <Text style={styles.fareText}>${activeRide.fare}</Text>
           </View>
         )}
       </View>

@@ -35,6 +35,13 @@ const fetchRideData = async () => {
       setIsLoading(true);
       const response = await getOngoingRide();
       console.log('Fetched ride data:', response);
+      // if its an empty array
+      if (response.data.ride?.length === 0) {
+        // throw new Error('No ride data found');
+        setError('No ride started at this time');
+        setRide(null); // Ensure ride is null to show the no-ride message
+        return;
+      }
       setRide(response.data.ride);
       setError(null);
     } catch (err:any) {
@@ -146,7 +153,7 @@ const fetchRideData = async () => {
         </View>
         <View style={styles.detailItem}>
           <Text style={styles.detailLabel}>Estimated Fare:</Text>
-          <Text style={styles.detailText}>${ride.estimatedFare.toFixed(2)}</Text>
+          <Text style={styles.detailText}>${ride.estimatedFare}</Text>
         </View>
       </View>
     );
