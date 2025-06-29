@@ -163,7 +163,7 @@ export default function LoginScreen() {
     try {
       const userData = await SecureStore.getItemAsync("user");
       if (userData) {
-        const user = JSON.parse(userData);
+        const user:any = JSON.parse(userData);
         if (user?.role) {
           router.push(`/(${user.role})`);
         }
@@ -186,7 +186,7 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.scrollContainer}>
           <View style={styles.header}>
             <Image
-              source={{ uri: 'https://images.pexels.com/photos/68629/pexels-photo-68629.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }}
+              source={ require("@/assets/images/icon.png") } 
               style={styles.logo}
               contentFit="cover"
             />

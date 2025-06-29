@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   View, 
   Text, 
   StyleSheet, 
   TouchableOpacity, 
   ScrollView,
-  FlatList
+  FlatList,
+  ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -20,143 +21,236 @@ import {
 import { LineChart } from 'react-native-chart-kit';
 import { Dimensions } from 'react-native';
 import { EarningsHistoryItem } from '@/components/driver/EarningsHistoryItem';
+// import { useAuth } from '@/context/AuthContext';
+// import { makeRequest } from '@/lib/api';
+import * as SecureStore from 'expo-secure-store';
+import { BASE_URL } from '@/env';
 
 const { width } = Dimensions.get('window');
 
-// Sample earnings data
-const earningsData:any = {
-  daily: [48.25, 75.50, 62.15, 83.75, 55.90, 92.30, 70.25],
-  weekly: [350.80, 425.35, 380.75, 460.25],
-  monthly: [1650.25, 1820.30, 1945.50, 1730.75, 1890.10, 2050.25],
+// Types for our API responses
+type StatsResponse = {
+  stats: {
+    totalEarning: number;
+    totalTrips: number;
+    totalDuration: number;
+  };
+  percentageChange: {
+    totalEarning: number;
+    totalTrips: number;
+    totalDuration: number;
+  };
 };
 
-const rideHistoryData = [
-  {
-    id: '1',
-    date: '2025-05-10T09:30:00',
-    pickup: 'Financial District',
-    dropoff: 'Mission District',
-    fare: 22.50,
-    type: 'Standard',
-    duration: '28 min',
-    distance: '8.2 mi',
-  },
-  {
-    id: '2',
-    date: '2025-05-10T11:45:00',
-    pickup: 'SoMa',
-    dropoff: 'Pacific Heights',
-    fare: 18.75,
-    type: 'Standard',
-    duration: '23 min',
-    distance: '6.5 mi',
-  },
-  {
-    id: '3',
-    date: '2025-05-10T14:20:00',
-    pickup: 'Marina District',
-    dropoff: 'San Francisco Airport',
-    fare: 42.30,
-    type: 'Premium',
-    duration: '35 min',
-    distance: '15.4 mi',
-  },
-  {
-    id: '4',
-    date: '2025-05-09T18:15:00',
-    pickup: 'Richmond District',
-    dropoff: 'Chinatown',
-    fare: 16.85,
-    type: 'Standard',
-    duration: '19 min',
-    distance: '5.7 mi',
-  },
-  {
-    id: '5',
-    date: '2025-05-09T20:45:00',
-    pickup: 'North Beach',
-    dropoff: 'Hayes Valley',
-    fare: 14.55,
-    type: 'Standard',
-    duration: '16 min',
-    distance: '4.3 mi',
-  },
-];
+type RideHistoryItem = {
+  _id: string;
+  source: {
+    address: string;
+  };
+  destination: {
+    address: string;
+  };
+  fare: number;
+  timeStarted: string;
+  timeEnded: string;
+  rideType: string;
+};
 
 export default function EarningsScreen() {
-  const [period, setPeriod] = useState('daily');
+  // const { user } = useAuth();
+  const [period, setPeriod] = useState<'weekly' | 'monthly' | 'total'>('weekly');
   const [showPeriodSelector, setShowPeriodSelector] = useState(false);
+  const [stats, setStats] = useState<StatsResponse | any>(null);
+  const [user,setUser] = useState<any>(null);
+
+  const [rides, setRides] = useState<RideHistoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   
   const periodOptions = [
-    { id: 'daily', label: 'Daily' },
     { id: 'weekly', label: 'Weekly' },
     { id: 'monthly', label: 'Monthly' },
+    { id: 'total', label: 'Total' },
   ];
   
   const getPeriodLabel = () => {
     switch (period) {
-      case 'daily':
-        return 'Today';
       case 'weekly':
         return 'This Week';
       case 'monthly':
         return 'This Month';
+      case 'total':
+        return 'All Time';
       default:
-        return 'Today';
+        return 'This Week';
     }
   };
   
-  const getTotalEarnings = () => {
-    switch (period) {
-      case 'daily':
-        return earningsData.daily[earningsData.daily.length - 1];
-      case 'weekly':
-        return earningsData.weekly[earningsData.weekly.length - 1];
-      case 'monthly':
-        return earningsData.monthly[earningsData.monthly.length - 1];
-      default:
-        return 0;
+    const fetchWithAuth = async (url: string, options: RequestInit = {}) => {
+      const token = await SecureStore.getItemAsync('token');
+      console.log(token)
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+      ...options.headers,
+    };
+
+    const response = await fetch(url, {
+      ...options,
+      headers,
+    });
+
+    console.log(response)
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  };
+
+  const fetchStats = async () => {
+    try {
+      setLoading(true);
+      
+      // Fetch stats data
+      const statsResponse = await fetchWithAuth(
+        `${BASE_URL}/ride/driver/stats?type=${period}`
+      );
+      setStats(statsResponse);
+      
+      // Fetch rides data
+      const ridesResponse = await fetchWithAuth(
+        `${BASE_URL}/ride/driver/rides?type=${period}`
+      );
+      setRides(ridesResponse.rides);
+      
+      setError(null);
+    } catch (err) {
+      setError('Failed to load earnings data');
+      console.error('Error fetching earnings data:', err);
+    } finally {
+      setLoading(false);
     }
   };
   
+  
+  useEffect(() => {
+
+     const fetchUserData = async () => {
+           const userdata = await SecureStore.getItemAsync('user');
+           setUser(JSON.parse(userdata || '{}'));
+         };
+     
+      fetchUserData();
+   
+      fetchStats();
+  
+  }, [period]);
+
   const getComparisonText = () => {
+    if (!stats) return '';
+    
+    const percentage = stats.percentageChange.totalEarning;
+    const direction = percentage >= 0 ? '↑' : '↓';
+    const absPercentage = Math.abs(percentage).toFixed(0);
+    
     switch (period) {
-      case 'daily':
-        return '↑ 15% from yesterday';
       case 'weekly':
-        return '↑ 8% from last week';
+        return `${direction} ${absPercentage}% from last week`;
       case 'monthly':
-        return '↑ 12% from last month';
+        return `${direction} ${absPercentage}% from last month`;
+      case 'total':
+        return '';
       default:
         return '';
     }
   };
   
   const getChartData = () => {
+    // Generate some sample data since the API doesn't provide historical breakdown
+    // In a real app, you might want to modify your API to provide this
     const labels = [];
-    const data = earningsData[period];
+    const dataPoints = 6;
+    const data = [];
     
-    switch (period) {
-      case 'daily':
-        for (let i = 0; i < data.length; i++) {
-          labels.push(`${i * 3}h`);
-        }
-        break;
-      case 'weekly':
-        labels.push('Week 1', 'Week 2', 'Week 3', 'Week 4');
-        break;
-      case 'monthly':
-        labels.push('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun');
-        break;
+    // Create some sample data based on the current stats
+    const baseValue = stats ? stats.stats.totalEarning / dataPoints : 0;
+    
+    for (let i = 0; i < dataPoints; i++) {
+      data.push(Math.max(0, baseValue * (0.8 + Math.random() * 0.4)));
+      
+      switch (period) {
+        case 'weekly':
+          labels.push(`Day ${i + 1}`);
+          break;
+        case 'monthly':
+          labels.push(`Week ${i + 1}`);
+          break;
+        case 'total':
+          labels.push(`${i + 1} mo`);
+          break;
+      }
+    }
+    
+    // Ensure the last data point matches our actual total
+    if (stats && data.length > 0) {
+      data[data.length - 1] = stats.stats.totalEarning;
     }
     
     return {
       labels,
-      datasets: [{
-        data
-      }]
+      datasets: [{ data }]
     };
   };
+
+  const formatRideHistory = (ride: RideHistoryItem) => {
+    const startTime = ride.timeStarted ? new Date(ride.timeStarted) : null;
+    const endTime = ride.timeEnded ? new Date(ride.timeEnded) : null;
+    
+    let duration = 'N/A';
+    if (startTime && endTime) {
+      const minutes = Math.round((endTime.getTime() - startTime.getTime()) / (1000 * 60));
+      duration = `${minutes} min`;
+    }
+    
+    return {
+      id: ride._id,
+      date: ride.timeStarted,
+      pickup: ride.source?.address || 'Unknown location',
+      dropoff: ride.destination?.address || 'Unknown location',
+      fare: ride.fare || 0,
+      type: ride.rideType || 'Standard',
+      duration,
+      distance: 'N/A', // Not provided by API
+    };
+  };
+
+  if (loading && !stats) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#FFCC00" />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity 
+            style={styles.retryButton}
+            onPress={fetchStats}
+          >
+            <Text style={styles.retryButtonText}>Try Again</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -184,7 +278,7 @@ export default function EarningsScreen() {
                 period === option.id && styles.periodOptionActive
               ]}
               onPress={() => {
-                setPeriod(option.id);
+                setPeriod(option.id as 'weekly' | 'monthly' | 'total');
                 setShowPeriodSelector(false);
               }}
             >
@@ -206,8 +300,15 @@ export default function EarningsScreen() {
           <View style={styles.summaryHeader}>
             <View>
               <Text style={styles.summaryLabel}>Total Earnings</Text>
-              <Text style={styles.summaryAmount}>${getTotalEarnings().toFixed(2)}</Text>
-              <Text style={styles.comparisonText}>{getComparisonText()}</Text>
+              <Text style={styles.summaryAmount}>
+                ${stats?.stats.totalEarning.toFixed(2) || '0.00'}
+              </Text>
+              <Text style={[
+                styles.comparisonText,
+                { color: stats?.percentageChange.totalEarning >= 0 ? '#34C759' : '#FF3B30' }
+              ]}>
+                {getComparisonText()}
+              </Text>
             </View>
             
             <View style={styles.earningsIcon}>
@@ -220,7 +321,7 @@ export default function EarningsScreen() {
               <View style={styles.metricIconContainer}>
                 <MapPin size={16} color="#FFCC00" />
               </View>
-              <Text style={styles.metricValue}>24</Text>
+              <Text style={styles.metricValue}>{stats?.stats.totalTrips || 0}</Text>
               <Text style={styles.metricLabel}>Trips</Text>
             </View>
             
@@ -230,7 +331,9 @@ export default function EarningsScreen() {
               <View style={styles.metricIconContainer}>
                 <Clock size={16} color="#FFCC00" />
               </View>
-              <Text style={styles.metricValue}>18.5h</Text>
+              <Text style={styles.metricValue}>
+                {stats ? stats.stats.totalDuration.toFixed(1) : '0.0'}h
+              </Text>
               <Text style={styles.metricLabel}>Online</Text>
             </View>
             
@@ -240,8 +343,12 @@ export default function EarningsScreen() {
               <View style={styles.metricIconContainer}>
                 <DollarSign size={16} color="#FFCC00" />
               </View>
-              <Text style={styles.metricValue}>$3.80</Text>
-              <Text style={styles.metricLabel}>Per mile</Text>
+              <Text style={styles.metricValue}>
+                ${stats ? (stats.stats.totalTrips > 0 
+                  ? (stats.stats.totalEarning / stats.stats.totalTrips).toFixed(2) 
+                  : '0.00') : '0.00'}
+              </Text>
+              <Text style={styles.metricLabel}>Per ride</Text>
             </View>
           </View>
         </View>
@@ -280,7 +387,7 @@ export default function EarningsScreen() {
         <View style={styles.historyContainer}>
           <Text style={styles.historyTitle}>Recent Trips</Text>
           <FlatList
-            data={rideHistoryData}
+            data={rides.slice(0, 5).map(formatRideHistory)}
             renderItem={({ item }) => <EarningsHistoryItem ride={item} />}
             keyExtractor={(item) => item.id}
             scrollEnabled={false}
@@ -379,7 +486,6 @@ const styles = StyleSheet.create({
   },
   comparisonText: {
     fontSize: 14,
-    color: '#34C759',
   },
   earningsIcon: {
     width: 56,
@@ -452,5 +558,32 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#212121',
     marginBottom: 16,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#FF3B30',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: '#FFCC00',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
   },
 });

@@ -28,7 +28,7 @@ export default function ProfileScreen() {
   const [notifications, setNotifications] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const { logout } = useAuth();
-  const [user, setUser] = useState({});
+  const [user, setUser] = useState<any>({});
 
   const handleLogout = () => {
     Alert.alert('Logout', 'Are you sure you want to logout?', [

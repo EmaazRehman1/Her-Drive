@@ -21,7 +21,7 @@ export function EarningsHistoryItem({ ride }: RideHistoryItemProps | any) {
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.date}>
-          {format(new Date(ride.date), 'MMM d, h:mm a')}
+          {/* {format(new Date(ride.date), 'MMM d, h:mm a')} */}
         </Text>
         <Text style={styles.fare}>${ride.fare}</Text>
       </View>
