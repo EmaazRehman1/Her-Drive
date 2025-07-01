@@ -11,7 +11,7 @@ export default function AdminTabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#34C759',
+        tabBarActiveTintColor: '#fa1291',
         tabBarInactiveTintColor: '#9E9E9E',
         tabBarLabelStyle: {
           fontSize: 12,

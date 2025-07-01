@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Modal, TouchableOpacity, Image } from 'react-native';
+import { View, Text, TextInput, Button, StyleSheet, Modal, TouchableOpacity, Image, ScrollView } from 'react-native';
 import OTPTextView from 'react-native-otp-textinput';
 import { useRouter } from 'expo-router';
 import { set } from 'date-fns';
@@ -102,135 +102,136 @@ const handleEmailSubmit = async () => {
         setIsLoading(false);
       }
     };
+    return (
+    <ScrollView contentContainerStyle={styles.scrollContainer}>
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Image 
+            source={require('@/assets/images/icon.png')}
+            style={styles.logo}
+          />
+          <Text style={styles.headerText}>Register to HerDrive</Text>
+          <Text style={styles.subHeader}>Your safety is our priority.</Text>        
+        </View>
 
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Image 
-          source={{uri:'https://images.pexels.com/photos/1178448/pexels-photo-1178448.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2'}} // Replace with your actual logo path
-          style={styles.logo}
-        />
-        <Text style={styles.headerText}>Register to HerDrive</Text>
-        <Text style={styles.subHeader}>Your safety is our priority.</Text>        
-      </View>
-
-      <View style={styles.formContainer}>
-        <Text style={styles.label}>Enter your email to continue</Text>
-        {error && (
-          <Text style={styles.errorText}>{error}</Text>
-        )}
-        <TextInput
-          style={styles.input}
-          placeholder="example@email.com"
-          placeholderTextColor="#999"
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoCapitalize="none"
-        />
-        
-        <TouchableOpacity 
-          style={styles.primaryButton}
-          onPress={handleEmailSubmit}
+        <View style={styles.formContainer}>
+          <Text style={styles.label}>Enter your email to continue</Text>
+          {error && (
+            <Text style={styles.errorText}>{error}</Text>
+          )}
+          <TextInput
+            style={styles.input}
+            placeholder="example@email.com"
+            placeholderTextColor="#999"
+            value={email}
+            onChangeText={setEmail}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
           
-        >
+          <TouchableOpacity 
+            style={styles.primaryButton}
+            onPress={handleEmailSubmit}
+          >
             {isLoading ? (
               <Text style={styles.buttonText}>Sending...</Text>
             ):(
-                <Text style={styles.buttonText} >Send OTP</Text>
-
+              <Text style={styles.buttonText}>Send OTP</Text>
             )}
-        </TouchableOpacity>
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Already have an account? </Text>
-          <TouchableOpacity>
-            <Text style={styles.footerLink} onPress={()=>router.push('/login')}>Login</Text>
           </TouchableOpacity>
-        </View>
-      </View>
 
-      <Modal
-        visible={showOtpModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowOtpModal(false)}
-      >
-        <View style={styles.modalContainer}>
-          <View style={styles.modalBox}>
-            <Text style={styles.otpHeader}>Verify Your Email</Text>
-            <Text style={styles.otpSubText}>We've sent a 6-digit code to {email}</Text>
-            
-            <OTPTextView
-              handleTextChange={setOtp}
-              inputCount={4}
-              keyboardType="numeric"
-              tintColor="#147EFB"
-              offTintColor="#E0E0E0"
-              containerStyle={styles.otpContainer}
-              textInputStyle={styles.otpInput}
-            />
-            
-            {/* <TouchableOpacity style={styles.resendLink}>
-              <Text style={styles.resendText}>Didn't receive code? Resend</Text>
-            </TouchableOpacity> */}
-            {error && (
-              <Text style={styles.errorText}>{error}</Text>
-            )}
-            <TouchableOpacity 
-              style={[styles.primaryButton, styles.verifyButton]}
-              onPress={Verify}
-            >
-              { isLoading ? (
-                <Text style={styles.buttonText}>Verifying...</Text>
-              ):(
-                <Text style={styles.buttonText}>Verify</Text>
-              )}
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Already have an account? </Text>
+            <TouchableOpacity>
+              <Text style={styles.footerLink} onPress={() => router.push('/login')}>Login</Text>
             </TouchableOpacity>
           </View>
         </View>
-      </Modal>
-    </View>
+
+        <Modal
+          visible={showOtpModal}
+          animationType="slide"
+          transparent={true}
+          onRequestClose={() => setShowOtpModal(false)}
+        >
+          <View style={styles.modalContainer}>
+            <View style={styles.modalBox}>
+              <Text style={styles.otpHeader}>Verify Your Email</Text>
+              <Text style={styles.otpSubText}>We've sent a 4-digit code to {email}</Text>
+              
+              <OTPTextView
+                handleTextChange={setOtp}
+                inputCount={4}
+                keyboardType="numeric"
+                tintColor={'#fa1291'}
+                offTintColor="#E0E0E0"
+                containerStyle={styles.otpContainer}
+                textInputStyle={styles.otpInput}
+              />
+              
+              {error && (
+                <Text style={styles.errorText}>{error}</Text>
+              )}
+              <TouchableOpacity 
+                style={[styles.primaryButton, styles.verifyButton]}
+                onPress={Verify}
+              >
+                { isLoading ? (
+                  <Text style={styles.buttonText}>Verifying...</Text>
+                ):(
+                  <Text style={styles.buttonText}>Verify</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      </View>
+    </ScrollView>
   );
 };
 
 export default Otp;
-
 const styles = StyleSheet.create({
+  scrollContainer: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   container: {
     flex: 1,
+    justifyContent: 'center',
     backgroundColor: '#fff',
+    paddingHorizontal: 20,
   },
   header: {
     alignItems: 'center',
-    paddingTop: 50,
     paddingBottom: 30,
-    backgroundColor: '#D6EBFF'
   },
   logo: {
     width: 100,
     height: 100,
     marginBottom: 15,
     borderRadius: 50,
-
   },
   headerText: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#147EFB',
-    marginBottom: 5
+    color: '#fa1291',
+    marginBottom: 5,
+    textAlign: 'center',
   },
   subHeader: {
     fontSize: 16,
-    color: '#666'
+    color: '#666',
+    textAlign: 'center',
   },
   formContainer: {
-    padding: 30
+    width: '100%',
   },
   label: {
     fontSize: 16,
     marginBottom: 10,
-    color: '#555'
+    color: '#555',
+    textAlign: 'center',
   },
   input: {
     borderWidth: 1,
@@ -239,78 +240,76 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     borderRadius: 10,
     fontSize: 16,
-    backgroundColor: '#f9f9f9'
+    backgroundColor: '#f9f9f9',
   },
   errorText: {
     color: '#E94057',
-    marginBottom: 10
+    marginBottom: 10,
+    textAlign: 'center',
   },
   primaryButton: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
-    marginTop: 10
+    marginTop: 10,
   },
   verifyButton: {
-    marginTop: 30
+    marginTop: 30,
   },
   buttonText: {
     color: 'white',
     fontSize: 16,
-    fontWeight: 'bold'
+    fontWeight: 'bold',
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 20
+    marginTop: 20,
   },
   footerText: {
-    color: '#666'
+    color: '#666',
   },
   footerLink: {
-    color: '#147EFB',
-    fontWeight: 'bold'
+    color: '#fa1291',
+    fontWeight: 'bold',
   },
   modalContainer: {
     flex: 1,
     justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.5)'
+    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   modalBox: {
     backgroundColor: 'white',
     margin: 25,
     padding: 25,
     borderRadius: 15,
-    elevation: 5
+    elevation: 5,
   },
   otpHeader: {
     fontSize: 22,
     fontWeight: 'bold',
     textAlign: 'center',
     marginBottom: 5,
-    color: '#147EFB'
+    color: '#fa1291',
   },
   otpSubText: {
     textAlign: 'center',
     marginBottom: 30,
-    color: '#666'
+    color: '#666',
   },
   otpContainer: {
-    marginBottom: 10
+    marginBottom: 10,
+    justifyContent: 'center',
   },
   otpInput: {
     borderBottomWidth: 2,
-    borderColor: '#147EFB',
+    borderColor: '#fa1291',
     color: '#333',
-    fontSize: 18
-  },
-  resendLink: {
-    alignSelf: 'flex-end',
-    marginBottom: 20
+    fontSize: 18,
   },
   resendText: {
-    color: '#147EFB',
-    fontSize: 14
+    color: '#fa1291',
+    fontSize: 14,
   },
 });

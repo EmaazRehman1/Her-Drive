@@ -129,7 +129,7 @@ export default function NotificationsScreen() {
       
       <View style={styles.notificationSettings}>
         <View style={styles.settingItem}>
-          <Bell size={20} color="#FFCC00" />
+          <Bell size={20} color='#fa1291' />
           <Text style={styles.settingText}>Push Notifications</Text>
           <Switch
             trackColor={{ false: "#E0E0E0", true: "#34C759" }}
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   markAllReadText: {
     fontSize: 12,
     fontWeight: '500',
-    color: '#FFCC00',
+    color: '#FFB6C1',
   },
   notificationSettings: {
     paddingHorizontal: 16,
@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   settingText: {
     flex: 1,
     fontSize: 16,
-    color: '#212121',
+    color: '#fa1291',
     marginLeft: 12,
   },
   filtersContainer: {
@@ -247,10 +247,10 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     marginRight: 12,
-    backgroundColor: '#F0F0F0',
+    backgroundColor: '#FFF8E1',
   },
   filterButtonActive: {
-    backgroundColor: '#FFCC00',
+    backgroundColor: '#fa1291',
   },
   filterText: {
     fontSize: 14,

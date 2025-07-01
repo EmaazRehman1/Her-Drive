@@ -384,7 +384,7 @@ export default function SavedLocationsScreen() {
                       style={styles.searchButton}
                       onPress={handleAddressSearch}
                     >
-                      <Search size={18} color="#FFFFFF" />
+                      <Search size={18} color="white" />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -393,7 +393,7 @@ export default function SavedLocationsScreen() {
                   style={styles.selectOnMapButton}
                   onPress={() => setShowMap(true)}
                 >
-                  <MapPin size={18} color="#147EFB" style={{ marginRight: 8 }} />
+                  <MapPin size={18} color="#fa1291" style={{ marginRight: 8 }} />
                   <Text style={styles.selectOnMapText}>Select on Map</Text>
                 </TouchableOpacity>
                 
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -624,7 +624,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   locationTypeButtonActive: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
   },
   locationTypeText: {
     fontSize: 14,
@@ -636,7 +636,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   saveButton: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     height: 56,
     borderRadius: 12,
     justifyContent: 'center',
@@ -654,7 +654,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   searchButton: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     width: 48,
     height: 48,
     borderRadius: 12,
@@ -681,12 +681,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 12,
     borderWidth: 1,
-    borderColor: '#147EFB',
+    borderColor: '#fa1291',
     borderRadius: 12,
     marginBottom: 16,
   },
   selectOnMapText: {
-    color: '#147EFB',
+    color: '#fa1291',
     fontSize: 16,
     fontWeight: '500',
   },

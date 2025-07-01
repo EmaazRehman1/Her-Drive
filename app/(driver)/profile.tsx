@@ -65,7 +65,7 @@ export default function ProfileScreen() {
         <View style={styles.profileSection}>
           <Image
             source={{
-              uri: 'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg?auto=compress&cs=tinysrgb&w=600',
+              uri: 'https://www.theredpointcenter.com/_astro/redpoint-femaleavatar.FECkeXY3_Z2plDv7.webp',
             }}
             style={styles.profileImage}
           />

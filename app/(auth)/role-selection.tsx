@@ -10,6 +10,8 @@ import * as SecureStore from 'expo-secure-store';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 import { BASE_URL } from '@/env';
+import { set } from 'date-fns';
+import ApprovalPendingScreen from '@/components/ApprovalPendingScreen';
 type RegistrationData = {
   name: string;
   email: string;
@@ -23,12 +25,13 @@ export default function RoleSelectionScreen() {
   const { setUserRole } = useAuth();
   const { userData } = useLocalSearchParams();
   const { register } = useAuth();
+  const [showScreen,setShowScreen]=useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleRoleSelection = async (role: 'passenger' | 'driver' | 'admin') => {
     try {
-
+      setError('');
       setIsLoading(true);
       setUserRole(role);
       console.log(userData)
@@ -65,22 +68,19 @@ export default function RoleSelectionScreen() {
       if (!response.ok || !data.Status) {
         throw new Error(data.Message || 'Registration failed');
       }
-
-      if (data.accessToken) {
-        await SecureStore.setItemAsync('accessToken', data.accessToken);
-        await SecureStore.setItemAsync('user', data.data);
-
-
-      }
-
+      setShowScreen(true)
+      // if (data.accessToken) {
+      //   await SecureStore.setItemAsync('accessToken', data.accessToken);
+      //   await SecureStore.setItemAsync('user', JSON.stringify(data.data));
+      // }
       // Navigate to respective dashboard based on role
-      const routes = {
-        passenger: '/(passenger)/',
-        driver: '/(driver)/',
-        admin: '/(admin)/',
-      };
+      // const routes = {
+      //   passenger: '/(passenger)/',
+      //   driver: '/(driver)/',
+      //   admin: '/(admin)/',
+      // };
 
-      router.replace(routes[role]);
+      // router.replace(routes[role]);
     } catch (e: any) {
       setError(e.message);
       console.error('Registration error:', e);
@@ -99,60 +99,66 @@ export default function RoleSelectionScreen() {
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <StatusBar style="dark" />
-      <View style={styles.content}>
+    <>
+      {showScreen ? (
+        <ApprovalPendingScreen/>
+      ):(
+
+        <ScrollView style={styles.container}>
+        <StatusBar style="dark" />
+        
+        <View style={styles.content}>
         <Text style={styles.title}>Choose Your Role</Text>
         <Text style={styles.subtitle}>Select how you want to use RideZen</Text>
-
+        
         {error && (
           <View style={{
             alignItems: 'center',
             marginVertical: 20,
             paddingHorizontal: 16
           }}>
-            {/* Error Message */}
-            <Text style={{
-              color: 'red',
-              fontWeight: 'bold',
-              fontSize: 16,
-              textAlign: 'center',
-              width: '100%',
-              marginBottom: 20
-            }}>
-              {error}
-            </Text>
-
-            <TouchableOpacity
-              onPress={() => router.replace('/login')}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                padding: 12,
-                borderRadius: 8,
-                backgroundColor: '#F5F5F5'
-              }}
-              activeOpacity={0.7}
-            >
-              <ArrowLeft size={20} color="#147EFB" strokeWidth={2.5} />
-              <Text style={{
-                color: '#147EFB',
-                fontWeight: '600',
-                marginLeft: 8,
-                fontSize: 15
-              }}>
-                Go Back
-              </Text>
-            </TouchableOpacity>
+          {/* Error Message */}
+          <Text style={{
+            color: 'red',
+            fontWeight: 'bold',
+            fontSize: 16,
+            textAlign: 'center',
+            width: '100%',
+            marginBottom: 20
+          }}>
+          {error}
+          </Text>
+          
+          <TouchableOpacity
+          onPress={() => router.replace('/login')}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            padding: 12,
+            borderRadius: 8,
+            backgroundColor: '#F5F5F5'
+          }}
+          activeOpacity={0.7}
+          >
+          <ArrowLeft size={20} color="#147EFB" strokeWidth={2.5} />
+          <Text style={{
+            color: '#147EFB',
+            fontWeight: '600',
+            marginLeft: 8,
+            fontSize: 15
+          }}>
+          Go Back
+          </Text>
+          </TouchableOpacity>
           </View>
         )}
-
+        
         <View style={styles.rolesContainer}>
           {/* Passenger Role Card */}
           <TouchableOpacity
             style={styles.roleCard}
             onPress={() => handleRoleSelection('passenger')}
-          >
+            >
             <View style={[styles.iconCircle, { backgroundColor: '#E3F2FD' }]}>
               <User size={32} color="#147EFB" />
             </View>
@@ -166,7 +172,7 @@ export default function RoleSelectionScreen() {
           <TouchableOpacity
             style={styles.roleCard}
             onPress={() => handleRoleSelection('driver')}
-          >
+            >
             <View style={[styles.iconCircle, { backgroundColor: '#FFF8E1' }]}>
               <Car size={32} color="#FFCC00" />
             </View>
@@ -180,26 +186,29 @@ export default function RoleSelectionScreen() {
           {/* <TouchableOpacity 
             style={styles.roleCard}
             onPress={() => handleRoleSelection('admin')}
-          >
+            >
             <View style={[styles.iconCircle, { backgroundColor: '#E8F5E9' }]}>
-              <ShieldCheck size={32} color="#34C759" />
+            <ShieldCheck size={32} color="#34C759" />
             </View>
             <Text style={styles.roleTitle}>Admin</Text>
             <Text style={styles.roleDescription}>
-              Manage users, monitor rides, and analyze platform data
+            Manage users, monitor rides, and analyze platform data
             </Text>
-          </TouchableOpacity> */}
+            </TouchableOpacity> */}
         </View>
       </View>
-
+      
       <Image
-        source={{ uri: 'https://images.pexels.com/photos/1178448/pexels-photo-1178448.jpeg?auto=compress&cs=tinysrgb&w=1260&h=750&dpr=2' }}
-        style={styles.backgroundImage}
-        contentFit="cover"
+      source={require('@/assets/images/icon.png')}
+      style={styles.backgroundImage}
+      contentFit="cover"
       />
+      
+      </ScrollView>
+    )}
+    </>
 
-    </ScrollView>
-  );
+    );
 }
 
 const styles = StyleSheet.create({
@@ -209,7 +218,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   backgroundImage: {
-    position: 'absolute',
+    // position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,

@@ -5,7 +5,7 @@ export default function DriverTabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#FFCC00',
+        tabBarActiveTintColor: '#fa1291',
         tabBarInactiveTintColor: '#9E9E9E',
         tabBarLabelStyle: {
           fontSize: 12,
