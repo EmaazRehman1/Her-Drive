@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 32,
     fontWeight: '700',
-    color: '#147EFB',
+    color: '#fa1291',
     marginBottom: 8,
   },
   subtitle: {
@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
     color: '#212121',
   },
   button: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     height: 56,
     borderRadius: 12,
     flexDirection: 'row',
@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footerLink: {
-    color: '#147EFB',
+    color: '#fa1291',
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 4,

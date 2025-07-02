@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   actionButtonSecondary: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     marginRight: 0,
     marginLeft: 8,
   },

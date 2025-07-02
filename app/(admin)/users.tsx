@@ -250,7 +250,7 @@ export default function UsersScreen() {
           style={styles.filterButton}
           onPress={() => setFilterModalVisible(true)}
         >
-          <Filter size={24} color="#34C759" />
+          <Filter size={24} color="#fa1291" />
         </TouchableOpacity>
       </View>
       
@@ -298,7 +298,7 @@ export default function UsersScreen() {
       
       {isLoading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#34C759" />
+          <ActivityIndicator size="large" color="#fa1291" />
         </View>
       ) : (
         <FlatList
@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   activeTab: {
-    backgroundColor: '#34C759',
+    backgroundColor: '#fa1291',
   },
   tabText: {
     fontSize: 14,
@@ -842,7 +842,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F0F0',
   },
   filterOptionActive: {
-    backgroundColor: '#34C759',
+    backgroundColor: '#fa1291',
   },
   filterOptionText: {
     fontSize: 14,
@@ -875,7 +875,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 24,
     borderRadius: 12,
-    backgroundColor: '#34C759',
+    backgroundColor: '#fa1291',
     flex: 1,
     marginLeft: 8,
     alignItems: 'center',

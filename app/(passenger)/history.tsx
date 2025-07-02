@@ -93,7 +93,7 @@ export default function HistoryScreen() {
         <Text style={styles.title}>Ride History</Text>
         
         <TouchableOpacity style={styles.calendarButton}>
-          <Calendar size={20} color="#147EFB" />
+          <Calendar size={20} color="#fa1291" />
           <Text style={styles.calendarText}>Filter by date</Text>
         </TouchableOpacity>
       </View>
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   calendarButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E3F2FD',
+    backgroundColor: 'rgba(250, 18, 145, 0.2)',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   calendarText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#147EFB',
+    color: '#fa1291',
     marginLeft: 8,
   },
   filtersContainer: {
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F0F0',
   },
   filterButtonActive: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
   },
   filterText: {
     fontSize: 14,

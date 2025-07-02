@@ -278,7 +278,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   header: {
-    backgroundColor: '#3B82F6',
+    marginTop: 15,
+    // backgroundColor: '#fa1291',
     padding: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -290,7 +291,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   headerTitle: {
-    color: '#FFFFFF',
+    color: 'black',
     fontSize: 20,
     fontWeight: '700',
   },

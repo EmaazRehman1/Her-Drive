@@ -44,6 +44,10 @@ type StatsData = {
   type: string;
 };
 
+const THEME_COLOR = '#fa1291';
+const THEME_COLOR_LIGHT = '#ff66c4';
+const THEME_COLOR_DARK = '#c4006a';
+
 export default function AdminDashboardScreen() {
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
   const [stats, setStats] = useState<StatsData | null>(null);
@@ -61,7 +65,7 @@ export default function AdminDashboardScreen() {
     datasets: [
       {
         data: [25, 45, 28, 80, 99, 65, 40],
-        color: (opacity = 1) => `rgba(52, 199, 89, ${opacity})`,
+        color: (opacity = 1) => `rgba(250, 18, 145, ${opacity})`,
         strokeWidth: 2
       }
     ],
@@ -73,7 +77,7 @@ export default function AdminDashboardScreen() {
     datasets: [
       {
         data: [950, 1250, 1100, 1400, 1800, 2200, 1700],
-        color: (opacity = 1) => `rgba(20, 126, 251, ${opacity})`,
+        color: (opacity = 1) => `rgba(196, 0, 106, ${opacity})`,
         strokeWidth: 2
       }
     ],
@@ -84,14 +88,14 @@ export default function AdminDashboardScreen() {
     {
       name: "Standard",
       population: 65,
-      color: "#147EFB",
+      color: THEME_COLOR_DARK,
       legendFontColor: "#7F7F7F",
       legendFontSize: 12
     },
     {
       name: "Premium",
       population: 25,
-      color: "#34C759",
+      color: THEME_COLOR_LIGHT,
       legendFontColor: "#7F7F7F",
       legendFontSize: 12
     },
@@ -124,11 +128,13 @@ export default function AdminDashboardScreen() {
         }
       });
 
+  
       if (!resp.ok) {
         throw new Error(`HTTP error! status: ${resp.status}`);
       }
 
       const data = await resp.json();
+      console.log("Fetched stats:", data);
       if (data.Status) {
         setStats(data);
       } else {
@@ -149,7 +155,7 @@ export default function AdminDashboardScreen() {
   if (loading) {
     return (
       <SafeAreaView style={[styles.container, styles.loadingContainer]}>
-        <ActivityIndicator size="large" color="#34C759" />
+        <ActivityIndicator size="large" color={THEME_COLOR} />
         <Text style={styles.loadingText}>Loading...</Text>
       </SafeAreaView>
     );
@@ -158,7 +164,7 @@ export default function AdminDashboardScreen() {
   if (error) {
     return (
       <SafeAreaView style={[styles.container, styles.errorContainer]}>
-        <AlertTriangle size={48} color="#FF3B30" />
+        <AlertTriangle size={48} color={THEME_COLOR} />
         <Text style={styles.errorText}>Failed to load dashboard data</Text>
         <Text style={styles.errorSubText}>{error}</Text>
         <TouchableOpacity 
@@ -208,7 +214,7 @@ export default function AdminDashboardScreen() {
             change={stats ? formatChangeText(stats.current.users, stats.previous.users).value : "0%"}
             trend={stats ? formatChangeText(stats.current.users, stats.previous.users).trend : "up"}
             icon={<Users size={20} color="#FFFFFF" />}
-            color="#147EFB"
+            color={THEME_COLOR_DARK}
           />
           
           <DashboardMetricCard
@@ -217,7 +223,7 @@ export default function AdminDashboardScreen() {
             change={stats ? formatChangeText(stats.current.drivers, stats.previous.drivers).value : "0%"}
             trend={stats ? formatChangeText(stats.current.drivers, stats.previous.drivers).trend : "up"}
             icon={<Car size={20} color="#FFFFFF" />}
-            color="#34C759"
+            color={THEME_COLOR}
           />
           
           <DashboardMetricCard
@@ -226,7 +232,7 @@ export default function AdminDashboardScreen() {
             change={stats ? formatChangeText(stats.current.rides, stats.previous.rides).value : "0%"}
             trend={stats ? formatChangeText(stats.current.rides, stats.previous.rides).trend : "up"}
             icon={<Calendar size={20} color="#FFFFFF" />}
-            color="#FFCC00"
+            color={THEME_COLOR_LIGHT}
           />
           
           <DashboardMetricCard
@@ -235,7 +241,7 @@ export default function AdminDashboardScreen() {
             change={stats ? formatChangeText(stats.current.revenue, stats.previous.revenue).value : "0%"}
             trend={stats ? formatChangeText(stats.current.revenue, stats.previous.revenue).trend : "up"}
             icon={<CreditCard size={20} color="#FFFFFF" />}
-            color="#FF9500"
+            color={THEME_COLOR_DARK}
           />
         </View>
         
@@ -247,28 +253,28 @@ export default function AdminDashboardScreen() {
               title="System Performance"
               description="Server load is at 85% capacity during peak hours"
               severity="medium"
-              icon={<TrendingUp size={24} color="#FF9500" />}
+              icon={<TrendingUp size={24} color={THEME_COLOR_LIGHT} />}
             />
             
             <DashboardAlertCard
               title="Driver Shortage"
               description="Downtown area needs more drivers from 5-7PM"
               severity="high"
-              icon={<Car size={24} color="#FF3B30" />}
+              icon={<Car size={24} color={THEME_COLOR_DARK} />}
             />
             
             <DashboardAlertCard
               title="Payment Issues"
               description="15 drivers reported delayed payments"
               severity="medium"
-              icon={<CreditCard size={24} color="#FF9500" />}
+              icon={<CreditCard size={24} color={THEME_COLOR_LIGHT} />}
             />
             
             <DashboardAlertCard
               title="User Complaints"
               description="5 unresolved complaints need attention"
               severity="low"
-              icon={<AlertTriangle size={24} color="#34C759" />}
+              icon={<AlertTriangle size={24} color={THEME_COLOR} />}
             />
           </View>
         </View>
@@ -287,7 +293,7 @@ export default function AdminDashboardScreen() {
                 backgroundGradientFrom: '#FFFFFF',
                 backgroundGradientTo: '#FFFFFF',
                 decimalPlaces: 0,
-                color: (opacity = 1) => `rgba(52, 199, 89, ${opacity})`,
+                color: (opacity = 1) => `rgba(250, 18, 145, ${opacity})`,
                 labelColor: (opacity = 1) => `rgba(117, 117, 117, ${opacity})`,
                 style: {
                   borderRadius: 16,
@@ -295,7 +301,7 @@ export default function AdminDashboardScreen() {
                 propsForDots: {
                   r: '5',
                   strokeWidth: '2',
-                  stroke: '#34C759',
+                  stroke: THEME_COLOR,
                 },
               }}
               bezier
@@ -317,7 +323,7 @@ export default function AdminDashboardScreen() {
                 backgroundGradientFrom: '#FFFFFF',
                 backgroundGradientTo: '#FFFFFF',
                 decimalPlaces: 0,
-                color: (opacity = 1) => `rgba(20, 126, 251, ${opacity})`,
+                color: (opacity = 1) => `rgba(196, 0, 106, ${opacity})`,
                 labelColor: (opacity = 1) => `rgba(117, 117, 117, ${opacity})`,
                 style: {
                   borderRadius: 16,
@@ -325,7 +331,7 @@ export default function AdminDashboardScreen() {
                 propsForDots: {
                   r: '5',
                   strokeWidth: '2',
-                  stroke: '#147EFB',
+                  stroke: THEME_COLOR_DARK,
                 },
               }}
               bezier
@@ -389,7 +395,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F0F0F0',
   },
   periodOptionActive: {
-    backgroundColor: '#34C759',
+    backgroundColor: THEME_COLOR,
   },
   periodOptionText: {
     fontSize: 14,
@@ -412,7 +418,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#212121',
+    color: THEME_COLOR_DARK,
     marginBottom: 16,
   },
   alertsContainer: {
@@ -440,7 +446,7 @@ const styles = StyleSheet.create({
   chartTitle: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#212121',
+    color: THEME_COLOR_DARK,
     marginBottom: 16,
   },
   loadingContainer: {
@@ -459,7 +465,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#FF3B30',
+    color: THEME_COLOR,
     marginTop: 16,
     textAlign: 'center',
   },
@@ -471,7 +477,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   retryButton: {
-    backgroundColor: '#34C759',
+    backgroundColor: THEME_COLOR,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,

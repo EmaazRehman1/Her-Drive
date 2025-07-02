@@ -247,8 +247,8 @@ export default function LoginScreen() {
                   style={[styles.button, styles.backButton]} 
                   onPress={goBackToEmail}
                 >
-                  <ChevronLeft size={20} color="#147EFB" />
-                  <Text style={[styles.buttonText, {color: '#147EFB'}]}>Back</Text>
+                  <ChevronLeft size={20} color="#757575" />
+                  <Text style={[styles.buttonText, {color: '#757575'}]}>Back</Text>
                 </TouchableOpacity>
                 
                 <TouchableOpacity 
@@ -292,8 +292,8 @@ export default function LoginScreen() {
                   style={[styles.button, styles.backButton]} 
                   onPress={goBackToOtp}
                 >
-                  <ChevronLeft size={20} color="#147EFB" />
-                  <Text style={[styles.buttonText, {color: '#147EFB'}]}>Back</Text>
+                  <ChevronLeft size={20} color="#757575" />
+                  <Text style={[styles.buttonText, {color: '#757575'}]}>Back</Text>
                 </TouchableOpacity>
                 
                 <TouchableOpacity 
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 32,
     fontWeight: '700',
-    color: '#147EFB',
+    color: '#fa1291',
     marginBottom: 8,
   },
   subtitle: {
@@ -395,12 +395,12 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   forgotPasswordText: {
-    color: '#147EFB',
+    color: '#757575',
     fontSize: 14,
     fontWeight: '600',
   },
   button: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     height: 56,
     borderRadius: 12,
     flexDirection: 'row',
@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   backButton: {
     backgroundColor: '#FFF',
     borderWidth: 1,
-    borderColor: '#147EFB',
+    borderColor: '#757575',
     marginRight: 12,
   },
   buttonText: {
@@ -434,7 +434,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   footerLink: {
-    color: '#147EFB',
+    color: '#fa1291',
     fontSize: 14,
     fontWeight: '600',
     marginLeft: 4,

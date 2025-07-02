@@ -1,11 +1,11 @@
 import { Tabs } from 'expo-router';
-import { Home, Clock, MapPin, User } from 'lucide-react-native';
+import { Home, Clock, MapPin, User, Activity } from 'lucide-react-native';
 
 export default function PassengerTabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: '#147EFB',
+        tabBarActiveTintColor: '#fa1291',
         tabBarInactiveTintColor: '#9E9E9E',
         tabBarLabelStyle: {
           fontSize: 12,
@@ -57,6 +57,7 @@ export default function PassengerTabLayout() {
           ),
         }}
       />
+      
     </Tabs>
   );
 }
