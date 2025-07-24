@@ -9,6 +9,9 @@ import {
   Alert,
   Image,
   ActivityIndicator,
+  Platform,
+  Linking,
+  PermissionsAndroid,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -602,12 +605,19 @@ const openWhatsApp = async (
           </View>
           
           <View style={styles.contactButtons}>
-            <TouchableOpacity style={styles.contactButton}>
-              <Phone size={20} color="#34C759" />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.contactButton}>
-              <MessageSquare size={20} color="#34C759" />
-            </TouchableOpacity>
+<TouchableOpacity 
+  style={styles.contactButton} 
+  onPress={() => makePhoneCall(activeRide.passengerId.phone)}
+>
+  <Phone size={20} color="#34C759" />
+</TouchableOpacity>
+
+<TouchableOpacity 
+  style={styles.contactButton} 
+  onPress={() => openWhatsApp(activeRide.passengerId.phone, 'Hello from HerDrive!')}
+>
+  <MessageSquare size={20} color="#34C759" />
+</TouchableOpacity>
           </View>
         </View>
 
@@ -622,7 +632,7 @@ const openWhatsApp = async (
           </View>
           <View style={styles.rideDetailRow}>
             <DollarSign size={16} color="#666" />
-            <Text style={styles.rideDetailText}>${activeRide.estimatedFare}</Text>
+            <Text style={styles.rideDetailText}>${activeRide.fare?activeRide.fare:activeRide.estimatedFare}</Text>
           </View>
         </View>
 
