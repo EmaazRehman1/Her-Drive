@@ -89,38 +89,16 @@ const handleRegister = async () => {
               <TextInput
                 style={styles.input}
                 placeholder="Full Name"
+                placeholderTextColor="#212121" 
                 value={name}
                 onChangeText={setName}
               />
             </View>
 
-            {/* <TouchableOpacity onPress={pickImage} style={styles.imagePicker}>
-              {image ? (
-                <>
-
-                  <Text onPress={handleRemove} style={styles.removeImg}>Remove Image</Text>
-                  <Image source={{ uri: image }} style={styles.imagePreview} />
-                </>
-              ) : (
-                <View style={styles.imagePlaceholder}>
-                  <Text style={{ color: '#757575' }}>+ Upload Image</Text>
-                </View>
-              )}
-            </TouchableOpacity> */}
+            
 
 
-            {/* <View style={styles.inputContainer}>
-              <UserCheck size={20} color="#757575" style={styles.inputIcon} />
-              <Picker
-                selectedValue={role}
-                onValueChange={(itemValue) => setRole(itemValue)}
-                style={styles.picker}
-              >
-                <Picker.Item label="Select Role" value="" />
-                <Picker.Item label="Passenger" value="passenger" />
-                <Picker.Item label="Driver" value="driver" />
-              </Picker>
-            </View> */}
+         
 
             <View style={styles.inputContainer}>
               <Phone size={20} color="#757575" style={styles.inputIcon} />
@@ -131,6 +109,8 @@ const handleRegister = async () => {
                 value={phoneNumber}
                 onChangeText={setPhoneNumber}
                 keyboardType="phone-pad"
+                placeholderTextColor="#212121" 
+
               />
             </View>
 
@@ -144,44 +124,12 @@ const handleRegister = async () => {
                 value={cnic}
                 onChangeText={setCnic}
                 keyboardType="numeric"
+                placeholderTextColor="#212121" 
+
               />
             </View>
 
-            {/* <View style={styles.inputContainer}>
-              <MapPin size={20} color="#757575" style={styles.inputIcon} />
 
-              <TextInput
-                style={styles.input}
-                placeholder="Home Address"
-                value={address}
-                onChangeText={setAddress}
-
-              />
-            </View> */}
-
-            {/* <View style={styles.inputContainer}>
-              <Building size={20} color="#757575" style={styles.inputIcon} />
-
-              <TextInput
-                style={styles.input}
-                placeholder="Department"
-                value={department}
-                onChangeText={setDepartment}
-
-              />
-            </View> */}
-
-            {/* <View style={styles.inputContainer}>
-              <Mail size={20} color="#757575" style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Email"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-              />
-            </View> */}
 
             <View style={styles.inputContainer}>
               <Lock size={20} color="#757575" style={styles.inputIcon} />
@@ -190,6 +138,8 @@ const handleRegister = async () => {
                 placeholder="Password"
                 value={password}
                 onChangeText={setPassword}
+                placeholderTextColor="#212121" 
+
                 secureTextEntry
               />
             </View>
@@ -202,6 +152,8 @@ const handleRegister = async () => {
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
+                placeholderTextColor="#212121" 
+
               />
             </View>
 
@@ -284,6 +236,7 @@ const styles = StyleSheet.create({
     height: '100%',
     fontSize: 16,
     color: '#212121',
+
   },
   button: {
     backgroundColor: '#fa1291',

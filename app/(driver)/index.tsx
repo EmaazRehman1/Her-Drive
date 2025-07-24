@@ -39,7 +39,7 @@ interface Ride {
   _id: string;
   passengerId: {
     _id: string;
-    name: string;
+    username: string;
     rating: number;
     isGirl: boolean;
     phone?: string;
@@ -88,6 +88,96 @@ export default function DriverHomeScreen() {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [routeCoordinates, setRouteCoordinates] = useState([]);
   const GOOGLE_MAPS_APIKEY = "AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM";
+
+  const requestCallPermission = async (): Promise<boolean> => {
+  try {
+    const granted = await PermissionsAndroid.request(
+      PermissionsAndroid.PERMISSIONS.CALL_PHONE,
+      {
+        title: 'Phone Call Permission',
+        message: 'This app needs access to make phone calls',
+        buttonNeutral: 'Ask Me Later',
+        buttonNegative: 'Cancel',
+        buttonPositive: 'OK',
+      }
+    );
+    return granted === PermissionsAndroid.RESULTS.GRANTED;
+  } catch (err) {
+    console.warn(err);
+    return false;
+  }
+};
+
+// Helper function to open URLs with error handling
+const openURL = async (url: string, errorMessage: string): Promise<void> => {
+  try {
+    const supported = await Linking.canOpenURL(url);
+    if (supported) {
+      await Linking.openURL(url);
+    } else {
+      Alert.alert('Error', errorMessage);
+    }
+  } catch (error) {
+    Alert.alert('Error', errorMessage);
+    console.error(error);
+  }
+};
+
+// Make phone call function with phone number parameter
+const makePhoneCall = async (phoneNumber: string): Promise<void> => {
+  // Validate phone number
+  if (!phoneNumber || !/^[+\d][\d\s-]+$/.test(phoneNumber)) {
+    Alert.alert('Invalid Number', 'Please enter a valid phone number');
+    return;
+  }
+
+  if (Platform.OS === 'android') {
+    const hasPermission = await requestCallPermission();
+    if (!hasPermission) {
+      Alert.alert('Permission denied', 'Cannot make phone calls without permission');
+      return;
+    }
+  }
+
+  const telUrl = `tel:${phoneNumber.replace(/[\s-]/g, '')}`;
+  await openURL(telUrl, 'Could not open phone app');
+};
+
+// Open WhatsApp function with phone number and optional message parameters
+const openWhatsApp = async (
+  phoneNumber: string, 
+  message: string = 'Hello, I need assistance'
+): Promise<void> => {
+  // Validate phone number
+  if (!phoneNumber || !/^[+\d][\d\s-]+$/.test(phoneNumber)) {
+    Alert.alert('Invalid Number', 'Please enter a valid phone number');
+    return;
+  }
+
+  // Format phone number (remove all non-digit characters except leading +)
+  const formattedPhone = phoneNumber.replace(/[^\d+]/g, '');
+
+  let url;
+  if (Platform.OS === 'ios') {
+    try {
+      // First try native WhatsApp app
+      const whatsappUrl = `whatsapp://send?phone=${formattedPhone}&text=${encodeURIComponent(message)}`;
+      const supported = await Linking.canOpenURL(whatsappUrl);
+      
+      if (supported) {
+        await Linking.openURL(whatsappUrl);
+        return;
+      }
+    } catch (error) {
+      console.log('Native WhatsApp app not available');
+    }
+  }
+  
+  // Fallback to web version
+  url = `https://wa.me/${formattedPhone}?text=${encodeURIComponent(message)}`;
+  await openURL(url, 'WhatsApp is not installed');
+};
+
 
   // Get current location when component mounts
   useEffect(() => {
@@ -158,10 +248,13 @@ export default function DriverHomeScreen() {
           },
         });
 
-        console.log('Checking active ride:', response);
+        // console.log('Checking active ride:', response);
 
         if (response.ok) {
           const data = await response.json();
+        console.log('active ride:', data);
+
+          
           if (data) {
             setActiveRide(data);
             animateBottomSheet(300);
@@ -210,6 +303,7 @@ export default function DriverHomeScreen() {
       toValue: 0,
       duration: 15000,
       useNativeDriver: false,
+
     }).start(() => {
       if (showRideRequest && !activeRide) {
         setShowRideRequest(false);
@@ -432,7 +526,7 @@ export default function DriverHomeScreen() {
     <View style={styles.rideItemContainer}>
       <RideRequest
         request={{
-          passengerName: item.passengerId.name,
+          passengerName: item.passengerId.username,
           passengerRating: item.passengerId.rating,
           pickupLocation: item.source.address,
           dropoffLocation: item.destination.address,
@@ -497,7 +591,7 @@ export default function DriverHomeScreen() {
               </View>
             )}
             <View>
-              <Text style={styles.passengerName}>{activeRide.passengerId.name}</Text>
+              <Text style={styles.passengerName}>{activeRide.passengerId.username}</Text>
               <Text style={styles.rideStatus}>
                 {activeRide.status === 'accepted' && 'On the way to pickup'}
                 {activeRide.status === 'driver_arrived' && 'Arrived at pickup'}

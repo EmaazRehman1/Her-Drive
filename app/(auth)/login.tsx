@@ -211,6 +211,8 @@ export default function LoginScreen() {
                   onChangeText={setEmail}
                   autoCapitalize="none"
                   keyboardType="email-address"
+                placeholderTextColor="#212121" 
+
                 />
               </View>
 
@@ -239,6 +241,8 @@ export default function LoginScreen() {
                   onChangeText={setOtp}
                   keyboardType="number-pad"
                   maxLength={4}
+                placeholderTextColor="#212121" 
+
                 />
               </View>
 
@@ -277,6 +281,8 @@ export default function LoginScreen() {
                   value={password}
                   onChangeText={setPassword}
                   secureTextEntry
+                placeholderTextColor="#212121" 
+
                 />
               </View>
 

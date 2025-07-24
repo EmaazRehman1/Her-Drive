@@ -13,6 +13,7 @@ interface RideHistoryItemProps {
     duration: string;
     distance: string;
     estimatedFare:string;
+    passenger:any
   };
 }
 
@@ -22,6 +23,7 @@ export function EarningsHistoryItem({ ride }: RideHistoryItemProps | any) {
       <View style={styles.header}>
         <Text style={styles.date}>
           {/* {format(new Date(ride.date), 'MMM d, h:mm a')} */}
+          {ride.passenger.username}
         </Text>
         <Text style={styles.fare}>${ride.fare}</Text>
       </View>

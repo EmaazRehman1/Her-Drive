@@ -57,6 +57,16 @@ export default function PassengerTabLayout() {
           ),
         }}
       />
+
+      <Tabs.Screen
+        name="RideStatusScreen"
+        options={{
+          title: 'Ride',
+           tabBarIcon: ({ color, size }) => (
+            <MapPin size={size} color={color} />
+          ),
+        }}
+      />
       
     </Tabs>
   );

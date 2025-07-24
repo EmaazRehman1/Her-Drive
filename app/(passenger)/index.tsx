@@ -23,6 +23,7 @@ import { useLocation } from '@/hooks/useLocation';
 import { useRideMatching } from '@/hooks/useRideMatching';
 import * as SecureStore from 'expo-secure-store';
 import { BASE_URL } from '@/env';
+import { useRouter } from 'expo-router';
 
 const { width, height } = Dimensions.get('window');
 
@@ -61,6 +62,7 @@ export default function HomeScreen() {
   const bottomSheetHeight = useRef(new Animated.Value(0)).current;
   const searchBarOpacity = useRef(new Animated.Value(1)).current;
   const searchTimeoutRef = useRef<any | null>(null);
+  const router = useRouter();
 
   // Initialize map with user's location
   useEffect(() => {
@@ -77,7 +79,7 @@ export default function HomeScreen() {
         longitude: location.coords.longitude,
         address: 'Current Location',
       });
-      mapRef.current?.animateToRegion(initialRegion, 1000);
+      mapRef.current?.animateToRegion(initialRegion, 800);
     }
   }, [location]);
 
@@ -191,7 +193,7 @@ export default function HomeScreen() {
         latitudeDelta: 0.008,
         longitudeDelta: 0.008,
       },
-      1000
+      800
     );
 
     setSearchQuery('');
@@ -244,7 +246,7 @@ export default function HomeScreen() {
           latitudeDelta: 0.008,
           longitudeDelta: 0.008,
         },
-        1000
+        800
       );
     } catch (error) {
       console.error('Error reverse geocoding:', error);
@@ -342,6 +344,7 @@ export default function HomeScreen() {
           address: destinationLocation.address || '',
         },
         rideType: selectedRideType,
+        fare:500
       };
 
       const response = await fetch(`${BASE_URL}/ride`, {
@@ -363,6 +366,9 @@ export default function HomeScreen() {
           text: 'OK',
           onPress: () => {
             handleCancelBooking();
+            router.push("/(passenger)/RideStatusScreen")
+            
+            
           }
         }
       ]);

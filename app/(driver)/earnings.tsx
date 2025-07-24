@@ -54,6 +54,7 @@ type RideHistoryItem = {
   timeStarted: string;
   timeEnded: string;
   rideType: string;
+  passenger:any;
 };
 
 export default function EarningsScreen() {
@@ -213,15 +214,17 @@ export default function EarningsScreen() {
       const minutes = Math.round((endTime.getTime() - startTime.getTime()) / (1000 * 60));
       duration = `${minutes} min`;
     }
+    console.log(ride)
     
     return {
       id: ride._id,
       date: ride.timeStarted,
-      pickup: ride.source?.address || 'Unknown location',
-      dropoff: ride.destination?.address || 'Unknown location',
+      pickup: ride.source || 'Unknown location',
+      dropoff: ride.destination || 'Unknown location',
       fare: ride.fare || 0,
       type: ride.rideType || 'Standard',
       duration,
+      passenger:ride.passenger,
       distance: 'N/A', // Not provided by API
     };
   };
@@ -230,7 +233,7 @@ export default function EarningsScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#FFCC00" />
+          <ActivityIndicator size="large" color="#ff00d9ff" />
         </View>
       </SafeAreaView>
     );
@@ -262,9 +265,9 @@ export default function EarningsScreen() {
           style={styles.periodSelector}
           onPress={() => setShowPeriodSelector(!showPeriodSelector)}
         >
-          <Calendar size={18} color="#FFCC00" />
+          <Calendar size={18} color="#ff00d9ff" />
           <Text style={styles.periodText}>{getPeriodLabel()}</Text>
-          <ChevronDown size={18} color="#FFCC00" />
+          <ChevronDown size={18} color="#ff00d9ff" />
         </TouchableOpacity>
       </View>
       
@@ -319,7 +322,7 @@ export default function EarningsScreen() {
           <View style={styles.metrics}>
             <View style={styles.metricItem}>
               <View style={styles.metricIconContainer}>
-                <MapPin size={16} color="#FFCC00" />
+                <MapPin size={16} color="#ff00d9ff" />
               </View>
               <Text style={styles.metricValue}>{stats?.stats.totalTrips || 0}</Text>
               <Text style={styles.metricLabel}>Trips</Text>
@@ -329,7 +332,7 @@ export default function EarningsScreen() {
             
             <View style={styles.metricItem}>
               <View style={styles.metricIconContainer}>
-                <Clock size={16} color="#FFCC00" />
+                <Clock size={16} color="#ff00d9ff" />
               </View>
               <Text style={styles.metricValue}>
                 {stats ? stats.stats.totalDuration.toFixed(1) : '0.0'}h
@@ -341,7 +344,7 @@ export default function EarningsScreen() {
             
             <View style={styles.metricItem}>
               <View style={styles.metricIconContainer}>
-                <DollarSign size={16} color="#FFCC00" />
+                <DollarSign size={16} color="#ff00d9ff" />
               </View>
               <Text style={styles.metricValue}>
                 ${stats ? (stats.stats.totalTrips > 0 
@@ -373,7 +376,7 @@ export default function EarningsScreen() {
               propsForDots: {
                 r: '5',
                 strokeWidth: '2',
-                stroke: '#FFCC00',
+                stroke: '#ff00d9ff',
               },
             }}
             bezier
@@ -420,7 +423,7 @@ const styles = StyleSheet.create({
   periodSelector: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF8E1',
+    backgroundColor: '#ffb6c1d3',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
@@ -457,7 +460,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   earningsSummary: {
-    backgroundColor: '#FFF8E1',
+    backgroundColor: '#ffe1f6ff',
     margin: 16,
     borderRadius: 16,
     padding: 16,
@@ -491,7 +494,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#FFCC00',
+    backgroundColor: '#ff00d9ff',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -577,7 +580,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   retryButton: {
-    backgroundColor: '#FFCC00',
+    backgroundColor: '#ff00d9ff',
     paddingHorizontal: 20,
     paddingVertical: 10,
     borderRadius: 8,
