@@ -43,6 +43,7 @@ const fetchRideData = async () => {
         return;
       }
       setRide(response.data.ride);
+      console.log('Ride data:', response.data);
       setError(null);
     } catch (err:any) {
       if (err.response?.status === 404) {
@@ -118,24 +119,29 @@ const fetchRideData = async () => {
   };
 
   const renderDriverInfo = () => {
-    if (!ride?.driverId) return null;
+  if (!ride?.driverId) return null;
+  const driverName = ride.driverId.username ||'Driver'; 
+  const carDetails = ride.driverId.carType ||'Vehicle details not available';
+  const ratingText = ride.driverId.rating ? `${ride.driverId.rating}/5` : 'Not rated';
+  const phoneText = ride.driverId.phone || 'Phone not available';
 
-    return (
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Your Driver</Text>
-        <View style={styles.driverInfo}>
-          <View style={styles.avatarContainer}>
-            <UserIcon size={24} color="#4B5563" />
-          </View>
-          <View>
-            <Text style={styles.driverName}>{ride.driverId.name}</Text>
-            <Text style={styles.driverDetails}>{ride.driverId.carModel} • {ride.driverId.licensePlate}</Text>
-            <Text style={styles.driverDetails}>Rating: {ride.driverId.rating}/5</Text>
-          </View>
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Your Driver</Text>
+      <View style={styles.driverInfo}>
+        <View style={styles.avatarContainer}>
+          <UserIcon size={24} color="#4B5563" />
+        </View>
+        <View>
+          <Text style={styles.driverName}>{driverName}</Text>
+          <Text style={styles.driverDetails}>{carDetails}</Text>
+          <Text style={styles.driverDetails}>Rating: {ratingText}</Text>
+          <Text style={styles.driverDetails}>Phone: {phoneText}</Text>
         </View>
       </View>
-    );
-  };
+    </View>
+  );
+};
 
   const renderRideDetails = () => {
     if (!ride) return null;
@@ -154,6 +160,10 @@ const fetchRideData = async () => {
         <View style={styles.detailItem}>
           <Text style={styles.detailLabel}>Fare:</Text>
           <Text style={styles.detailText}>Rs{ride.fare?ride.fare:ride.estimatedFare}</Text>
+        </View>
+        <View style={styles.detailItem}>
+          <Text style={styles.detailLabel}>RideType:</Text>
+          <Text style={styles.detailText}>{ride.rideType}</Text>
         </View>
       </View>
     );

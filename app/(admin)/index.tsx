@@ -127,6 +127,7 @@ export default function AdminDashboardScreen() {
           'Authorization': `Bearer ${token}`
         }
       });
+      console.log("Response status:", resp);
 
   
       if (!resp.ok) {
@@ -149,6 +150,7 @@ export default function AdminDashboardScreen() {
   };
 
   useEffect(() => {
+    console.log('in stats')
     fetchStats(period);
   }, [period]);
 

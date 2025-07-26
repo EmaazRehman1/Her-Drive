@@ -431,7 +431,7 @@ const styles = StyleSheet.create({
   periodText: {
     fontSize: 14,
     fontWeight: '500',
-    color: '#FFB6C1',
+    color: '#070102ff',
     marginHorizontal: 8,
   },
   periodOptionsContainer: {
