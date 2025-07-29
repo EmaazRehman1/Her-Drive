@@ -224,7 +224,11 @@ export default function EarningsScreen() {
       fare: ride.fare || 0,
       type: ride.rideType || 'Standard',
       duration,
-      passenger:ride.passenger,
+      // passenger:ride.passenger,
+      passenger: {
+        username: ride.passenger?.username || 'Unknown',
+        // Add other passenger properties you might need with fallbacks
+      },
       distance: 'N/A', // Not provided by API
     };
   };

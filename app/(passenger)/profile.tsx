@@ -75,7 +75,7 @@ useEffect(() => {
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{user.username}</Text>
             <Text style={styles.profileEmail}>{user.email}</Text>
-            <View style={styles.ratingContainer}>
+            {/* <View style={styles.ratingContainer}>
               <Text style={styles.ratingLabel}>Your Rating:</Text>
               <View style={styles.starsContainer}>
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -83,14 +83,14 @@ useEffect(() => {
                 ))}
               </View>
               <Text style={styles.ratingValue}>4.8</Text>
-            </View>
+            </View> */}
           </View>
           {/* <TouchableOpacity style={styles.editButton}>
             <Text style={styles.editButtonText}>Edit</Text>
           </TouchableOpacity> */}
         </View>
         
-        <View style={styles.sectionContainer}>
+        {/* <View style={styles.sectionContainer}>
           <Text style={styles.sectionTitle}>Account</Text>
           
           <TouchableOpacity style={styles.menuItem}>
@@ -148,9 +148,9 @@ useEffect(() => {
               value={darkMode}
             />
           </View>
-        </View>
+        </View> */}
         
-        <View style={styles.sectionContainer}>
+        {/* <View style={styles.sectionContainer}>
           <Text style={styles.sectionTitle}>Support</Text>
           
           <TouchableOpacity style={styles.menuItem}>
@@ -168,7 +168,7 @@ useEffect(() => {
             <Text style={styles.menuText}>Contact Support</Text>
             <ChevronRight size={20} color="#9E9E9E" />
           </TouchableOpacity>
-        </View>
+        </View> */}
         
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <LogOut size={20} color="#FF3B30" />

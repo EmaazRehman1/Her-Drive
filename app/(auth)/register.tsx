@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   ScrollView
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
-import { Mail, Lock, User, ArrowRight, Phone, BadgeCheck, MapPin, Building, UserCheck } from 'lucide-react-native';
+import { Mail, Lock, User, ArrowRight, Phone, BadgeCheck, MapPin, Building, UserCheck, Fingerprint } from 'lucide-react-native';
 import { useAuth } from '@/hooks/useAuth';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -28,16 +28,17 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [cnic, setCnic] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [department, setDepartment] = useState('');
+  const [department, setDepartment] = useState('')
+  const [rollNumber, setRollNumber] = useState('')
   const [error, setError] = useState('');
   const [image, setImage] = useState(null);
   const [role, setRole] = useState('');
   const [address, setAddress] = useState('');
   const { register, isLoading } = useAuth();
   const router = useRouter();
-  const [data,setData] = useState({});
+  const [data, setData] = useState({});
 
-const handleRegister = async () => {
+  const handleRegister = async () => {
     if (!name || !password || !confirmPassword || !cnic || !phoneNumber) {
       setError('Please fill in all fields');
       return;
@@ -55,16 +56,18 @@ const handleRegister = async () => {
       cnic,
       phoneNumber,
       role,
+      rollNumber,
+      department,
     };
-    
+
     setData(newUser);
     setError('');
-    
+
     router.replace({
       pathname: '/(auth)/role-selection',
       params: { userData: JSON.stringify(newUser) }
     });
-};
+  };
 
 
 
@@ -89,17 +92,11 @@ const handleRegister = async () => {
               <TextInput
                 style={styles.input}
                 placeholder="Full Name"
-                placeholderTextColor="#212121" 
+                placeholderTextColor="#212121"
                 value={name}
                 onChangeText={setName}
               />
             </View>
-
-            
-
-
-         
-
             <View style={styles.inputContainer}>
               <Phone size={20} color="#757575" style={styles.inputIcon} />
 
@@ -109,11 +106,37 @@ const handleRegister = async () => {
                 value={phoneNumber}
                 onChangeText={setPhoneNumber}
                 keyboardType="phone-pad"
-                placeholderTextColor="#212121" 
+                placeholderTextColor="#212121"
 
               />
             </View>
 
+            <View style={styles.inputContainer}>
+              <Building size={20} color="#757575" style={styles.inputIcon} />
+
+              <TextInput
+                style={styles.input}
+                placeholder="Department"
+                value={department}
+                onChangeText={setDepartment}
+                placeholderTextColor="#212121"
+
+              />
+            </View>
+
+
+            <View style={styles.inputContainer}>
+              <Fingerprint size={20} color="#757575" style={styles.inputIcon} />
+
+              <TextInput
+                style={styles.input}
+                placeholder="Roll Number"
+                value={rollNumber}
+                onChangeText={setRollNumber}
+                placeholderTextColor="#212121"
+
+              />
+            </View>
 
             <View style={styles.inputContainer}>
               <BadgeCheck size={20} color="#757575" style={styles.inputIcon} />
@@ -124,7 +147,7 @@ const handleRegister = async () => {
                 value={cnic}
                 onChangeText={setCnic}
                 keyboardType="numeric"
-                placeholderTextColor="#212121" 
+                placeholderTextColor="#212121"
 
               />
             </View>
@@ -138,7 +161,7 @@ const handleRegister = async () => {
                 placeholder="Password"
                 value={password}
                 onChangeText={setPassword}
-                placeholderTextColor="#212121" 
+                placeholderTextColor="#212121"
 
                 secureTextEntry
               />
@@ -152,7 +175,7 @@ const handleRegister = async () => {
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
-                placeholderTextColor="#212121" 
+                placeholderTextColor="#212121"
 
               />
             </View>
@@ -302,11 +325,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   picker: {
-  flex: 1,
-  height: 56,
-  color: '#212121',
-  fontSize: 16,
-},
+    flex: 1,
+    height: 56,
+    color: '#212121',
+    fontSize: 16,
+  },
 
 
 

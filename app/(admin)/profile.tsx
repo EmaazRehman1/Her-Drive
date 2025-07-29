@@ -175,7 +175,7 @@ export default function ProfileScreen() {
           </Link> */}
         </View>
 
-        <View style={styles.sectionContainer}>
+        {/* <View style={styles.sectionContainer}>
           <Text style={styles.sectionTitle}>Account</Text>
 
           <Link href="/profile/personal-info" asChild>
@@ -315,7 +315,7 @@ export default function ProfileScreen() {
               <ChevronRight size={20} color="#9E9E9E" />
             </TouchableOpacity>
           </Link>
-        </View>
+        </View> */}
 
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <LogOut size={20} color="#FF3B30" />
