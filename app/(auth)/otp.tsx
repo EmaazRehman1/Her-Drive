@@ -86,7 +86,7 @@ const FemaleVerification = () => {
         type: 'image/jpeg'
       });
 
-      const response = await fetch('https://ce4efcb27135.ngrok-free.app/detect_gender', {
+      const response = await fetch('https://786d5c1590f2.ngrok-free.app/detect_gender', {
         method: 'POST',
         body: formData,
         headers: {
