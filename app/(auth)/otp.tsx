@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Button, StyleSheet, Modal, TouchableOpacity, Image, ScrollView, Alert } from 'react-native';
+import { View, Text, TextInput, Button, StyleSheet, Modal, TouchableOpacity, Image, ScrollView, Alert, KeyboardAvoidingView } from 'react-native';
 import OTPTextView from 'react-native-otp-textinput';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
@@ -123,6 +123,7 @@ const FemaleVerification = () => {
     }
   };
 
+
   const handleEmailSubmit = async () => {
     setIsLoading(true);
     setError('');
@@ -213,7 +214,7 @@ const FemaleVerification = () => {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.scrollContainer}>
+    <KeyboardAvoidingView behavior="padding" style={styles.container}>
       <View style={styles.container}>
         <View style={styles.header}>
           <Image
@@ -393,7 +394,7 @@ const FemaleVerification = () => {
           </View>
         </Modal>
       </View>
-    </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 

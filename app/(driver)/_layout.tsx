@@ -39,7 +39,7 @@ export default function DriverTabLayout() {
           ),
         }}
       />
-      <Tabs.Screen
+      {/* <Tabs.Screen
         name="notifications"
         options={{
           title: 'Alerts',
@@ -47,7 +47,7 @@ export default function DriverTabLayout() {
             <Bell size={size} color={color} />
           ),
         }}
-      />
+      /> */}
       <Tabs.Screen
         name="profile"
         options={{

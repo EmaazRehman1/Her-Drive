@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions } from 'react-native';
 import { format } from 'date-fns';
 import { Star, MapPin, Clock, DollarSign, Car } from 'lucide-react-native';
 
@@ -19,6 +19,8 @@ interface RideHistoryItemProps {
   };
 }
 
+const width = Dimensions.get('window').width;
+
 export function RideHistoryItem({ ride }: RideHistoryItemProps) {
   return (
     <View style={styles.container}>
@@ -27,10 +29,10 @@ export function RideHistoryItem({ ride }: RideHistoryItemProps) {
           <Image source={{ uri: ride.driverPhoto }} style={styles.driverPhoto} />
           <View style={styles.driverDetails}>
             <Text style={styles.driverName}>{ride.driverName}</Text>
-            <View style={styles.ratingContainer}>
+            {/* <View style={styles.ratingContainer}>
               <Star size={14} color="#FFCC00" />
               <Text style={styles.ratingText}>{ride.driverRating}</Text>
-            </View>
+            </View> */}
           </View>
         </View>
         
@@ -67,7 +69,7 @@ export function RideHistoryItem({ ride }: RideHistoryItemProps) {
         </Text>
       </View>
       
-      <View style={styles.actions}>
+      {/* <View style={styles.actions}>
         <TouchableOpacity style={styles.actionButton}>
           <Text style={styles.actionButtonText}>Get Receipt</Text>
         </TouchableOpacity>
@@ -75,7 +77,7 @@ export function RideHistoryItem({ ride }: RideHistoryItemProps) {
         <TouchableOpacity style={[styles.actionButton, styles.actionButtonSecondary]}>
           <Text style={styles.actionButtonTextSecondary}>Book Again</Text>
         </TouchableOpacity>
-      </View>
+      </View> */}
     </View>
   );
 }
@@ -91,10 +93,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 3,
+    
   },
+
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    // flexDirection: 'row',
+    // justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 16,
     borderBottomWidth: 1,
@@ -131,6 +135,7 @@ const styles = StyleSheet.create({
   },
   priceContainer: {
     alignItems: 'flex-end',
+  
   },
   price: {
     fontSize: 18,

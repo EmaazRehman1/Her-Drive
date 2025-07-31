@@ -1,79 +1,45 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { 
   View, 
   Text, 
   StyleSheet, 
   FlatList, 
-  TouchableOpacity, 
-  Image 
+  TouchableOpacity,
+  ActivityIndicator
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Calendar, ChevronRight, Star } from 'lucide-react-native';
+import { Calendar } from 'lucide-react-native';
 import { RideHistoryItem } from '@/components/passenger/RideHistoryItem';
+import { BASE_URL } from '@/env';
+import * as SecureStore from 'expo-secure-store';
 
-// Sample ride history data
-const rideHistoryData = [
-  {
-    id: '1',
-    driverName: 'John Smith',
-    driverPhoto: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=600',
-    driverRating: 4.8,
-    pickup: 'Home',
-    destination: 'Work',
-    date: '2025-05-10T09:30:00',
-    price: 22.50,
-    status: 'completed',
-    carModel: 'Toyota Camry',
-    carColor: 'Silver',
-    carPlate: 'ABC123',
-  },
-  {
-    id: '2',
-    driverName: 'Sarah Johnson',
-    driverPhoto: 'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=600',
-    driverRating: 4.9,
-    pickup: 'Work',
-    destination: 'Gym',
-    date: '2025-05-08T18:15:00',
-    price: 18.75,
-    status: 'completed',
-    carModel: 'Honda Accord',
-    carColor: 'Black',
-    carPlate: 'XYZ789',
-  },
-  {
-    id: '3',
-    driverName: 'Michael Chen',
-    driverPhoto: 'https://images.pexels.com/photos/614810/pexels-photo-614810.jpeg?auto=compress&cs=tinysrgb&w=600',
-    driverRating: 4.7,
-    pickup: 'Restaurant',
-    destination: 'Home',
-    date: '2025-05-05T21:45:00',
-    price: 24.30,
-    status: 'completed',
-    carModel: 'Nissan Altima',
-    carColor: 'White',
-    carPlate: 'DEF456',
-  },
-  {
-    id: '4',
-    driverName: 'Jessica Williams',
-    driverPhoto: 'https://images.pexels.com/photos/1181686/pexels-photo-1181686.jpeg?auto=compress&cs=tinysrgb&w=600',
-    driverRating: 4.6,
-    pickup: 'Airport',
-    destination: 'Hotel',
-    date: '2025-05-01T14:20:00',
-    price: 52.80,
-    status: 'completed',
-    carModel: 'Ford Explorer',
-    carColor: 'Blue',
-    carPlate: 'GHI789',
-  },
-];
+interface Ride {
+  id: string;
+  source: string;
+  destination: string;
+  fare: number;
+  totalTime: number;
+  rideType: string;
+  date: string;
+  status: 'completed' | 'canceled';
+  driver: {
+    username: string;
+    photo?: string;
+    rating: number;
+    carModel?: string;
+    carColor?: string;
+    licensePlate?: string;
+  };
+}
+
+const validTypes = ["weekly", "monthly", "total"];
 
 export default function HistoryScreen() {
   const [selectedFilter, setSelectedFilter] = useState('all');
+  const [timeFilter, setTimeFilter] = useState('total');
+  const [rides, setRides] = useState<Ride[]>([]);
+  const [loading, setLoading] = useState(true);
   
   const filterOptions = [
     { id: 'all', label: 'All' },
@@ -81,9 +47,65 @@ export default function HistoryScreen() {
     { id: 'canceled', label: 'Canceled' },
   ];
 
+  const timeFilterOptions = [
+    { id: 'total', label: 'All Time' },
+    { id: 'monthly', label: 'Monthly' },
+    { id: 'weekly', label: 'Weekly' },
+  ];
+
   const filteredRides = selectedFilter === 'all' 
-    ? rideHistoryData 
-    : rideHistoryData.filter(ride => ride.status === selectedFilter);
+    ? rides 
+    : rides.filter(ride => ride.status === selectedFilter);
+
+  const getHistory = async () => {
+    setLoading(true);
+    const token = await SecureStore.getItemAsync('token');
+
+    try {
+      const response = await fetch(`${BASE_URL}/ride/passenger/rides?type=${timeFilter}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch ride history');
+      }
+
+      const data = await response.json();
+      console.log("Ride History:", data);
+
+      // Transform the API data
+      const formattedRides = data.rides.map((ride: any, index: number) => ({
+        id: ride._id || `ride-${index}`,
+        source: ride.source || 'Unknown location',
+        destination: ride.destination || 'Unknown location',
+        fare: ride.fare || 0,
+        totalTime: ride.totalTime || 0,
+        rideType: ride.rideType || 'standard',
+        date: ride.createdAt || new Date(Date.now() - (index * 24 * 60 * 60 * 1000)).toISOString(),
+        status: ride.status || 'completed',
+        driver: {
+          username: ride.driver?.username || `Driver ${index + 1}`,
+          photo: ride.driver?.photo || 'https://www.theredpointcenter.com/_astro/redpoint-femaleavatar.FECkeXY3_Z2plDv7.webp',
+          rating: ride.driver?.rating || 4.5 + (Math.random() * 0.5),
+          carModel: ride.driver?.carModel || 'Not available',
+          carColor: ride.driver?.carColor || 'Not available',
+          licensePlate: ride.driver?.licensePlate || 'Not available'
+        }
+      }));
+
+      setRides(formattedRides);
+    } catch (error) {
+      console.error('Error fetching ride history:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    getHistory();
+  }, [timeFilter]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -92,9 +114,19 @@ export default function HistoryScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Ride History</Text>
         
-        <TouchableOpacity style={styles.calendarButton}>
+        <TouchableOpacity 
+          style={styles.calendarButton}
+          onPress={() => {
+            // Cycle through time filters
+            const currentIndex = validTypes.indexOf(timeFilter);
+            const nextIndex = (currentIndex + 1) % validTypes.length;
+            setTimeFilter(validTypes[nextIndex]);
+          }}
+        >
           <Calendar size={20} color="#fa1291" />
-          <Text style={styles.calendarText}>Filter by date</Text>
+          <Text style={styles.calendarText}>
+            {timeFilterOptions.find(f => f.id === timeFilter)?.label || 'Filter'}
+          </Text>
         </TouchableOpacity>
       </View>
       
@@ -120,18 +152,41 @@ export default function HistoryScreen() {
         ))}
       </View>
       
-      <FlatList
-        data={filteredRides}
-        renderItem={({ item }) => <RideHistoryItem ride={item} />}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyStateText}>No rides found</Text>
-          </View>
-        }
-      />
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#fa1291" />
+        </View>
+      ) : (
+        <FlatList
+          data={filteredRides}
+          renderItem={({ item }) => (
+            <RideHistoryItem
+              ride={{
+                id: item.id,
+                driverName: item.driver.username,
+                driverPhoto: item.driver.photo ?? '',
+                driverRating: item.driver.rating,
+                pickup: item.source,
+                destination: item.destination,
+                date: item.date,
+                price: item.fare,
+                status: item.status,
+                carModel: item.driver.carModel ?? '',
+                carColor: item.driver.carColor ?? '',
+                carPlate: item.driver.licensePlate ?? '',
+              }}
+            />
+          )}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.listContainer}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyStateText}>No rides found</Text>
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -194,6 +249,7 @@ const styles = StyleSheet.create({
   },
   listContainer: {
     padding: 16,
+    paddingBottom: 32,
   },
   emptyState: {
     alignItems: 'center',
@@ -204,5 +260,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#9E9E9E',
     textAlign: 'center',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
