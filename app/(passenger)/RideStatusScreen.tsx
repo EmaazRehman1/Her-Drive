@@ -121,8 +121,7 @@ const fetchRideData = async () => {
   const renderDriverInfo = () => {
   if (!ride?.driverId) return null;
   const driverName = ride.driverId.username ||'Driver'; 
-  const carDetails = ride.driverId.carType ||'Vehicle details not available';
-  const ratingText = ride.driverId.rating ? `${ride.driverId.rating}/5` : 'Not rated';
+  const carDetails = ride.driverId.carType ||'Not available';
   const phoneText = ride.driverId.phone || 'Phone not available';
   const licensePlate = ride.driverId.licensePlate || 'License plate not available';
   const carModel = ride.driverId.carModel || 'Car model not available';
@@ -137,7 +136,7 @@ const fetchRideData = async () => {
         </View>
         <View>
           <Text style={styles.driverName}>{driverName}</Text>
-          <Text style={styles.driverDetails}>{carDetails}</Text>
+          <Text style={styles.driverDetails}>Car Type: {carDetails}</Text>
           {/* <Text style={styles.driverDetails}>Rating: {ratingText}</Text> */}
           <Text style={styles.driverDetails}>Phone: {phoneText}</Text>
           <Text style={styles.driverDetails}>License Plate: {licensePlate}</Text>

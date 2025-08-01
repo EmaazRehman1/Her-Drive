@@ -17,6 +17,8 @@ type RegistrationData = {
   username: string;
   phone: string;
   cnic: string;
+  rollNumber: string;
+  department: string;
   password: string;
   role: 'passenger' | 'driver' | 'admin';
   carModel?: string;
@@ -68,6 +70,8 @@ export default function RoleSelectionScreen() {
         phone: userDataObj.phone,
         cnic: userDataObj.cnic,
         password: userDataObj.password,
+        rollNumber: userDataObj.rollNumber,
+        department: userDataObj.department,
         role: role,
       };
 
@@ -364,14 +368,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   submitButton: {
-    backgroundColor: '#147EFB',
+    backgroundColor: '#fa1291',
     borderRadius: 8,
     padding: 16,
     alignItems: 'center',
     marginTop: 20,
   },
   submitButtonText: {
-    color: 'white',
+    color: '#FFFFFF',
     fontWeight: '600',
     fontSize: 16,
   },
