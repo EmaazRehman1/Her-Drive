@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet, Linking, Platform } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import MapViewDirections from 'react-native-maps-directions';
-import { MapPinIcon, UserIcon, ClockIcon, CheckCircleIcon, XCircleIcon, RefreshCwIcon } from 'lucide-react-native';
+import { MapPinIcon, UserIcon, ClockIcon, CheckCircleIcon, XCircleIcon, RefreshCwIcon, Share2Icon } from 'lucide-react-native';
 import * as SecureStore from 'expo-secure-store';
 import { getOngoingRide } from '../../Api/ride';
+import { Share } from 'react-native';
 
 const GOOGLE_MAPS_APIKEY = 'AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM';
 
@@ -16,7 +17,6 @@ const RideStatusScreen = () => {
   const [user, setUser] = useState<any>(null);
   const [refreshInterval, setRefreshInterval] = useState<any>(null);
 
-  // Fetch user from SecureStore
   const fetchUser = async () => {
     try {
       const userString = await SecureStore.getItemAsync('user');
@@ -29,26 +29,21 @@ const RideStatusScreen = () => {
     }
   };
 
-  // Fetch ride data manually
-const fetchRideData = async () => {
+  const fetchRideData = async () => {
     try {
       setIsLoading(true);
       const response = await getOngoingRide();
-      // console.log('Fetched ride data:', response);
-      // if its an empty array
       if (response.data.ride?.length === 0) {
-        // throw new Error('No ride data found');
         setError('No ride started at this time');
-        setRide(null); // Ensure ride is null to show the no-ride message
+        setRide(null);
         return;
       }
       setRide(response.data.ride);
-      console.log('Ride data:', response.data);
       setError(null);
     } catch (err:any) {
       if (err.response?.status === 404) {
         setError('No ride started at this time');
-        setRide(null); // Ensure ride is null to show the no-ride message
+        setRide(null);
       } else {
         setError(err.message || 'Failed to fetch ride data');
       }
@@ -56,7 +51,7 @@ const fetchRideData = async () => {
       setIsLoading(false);
     }
   };
-  // Set up polling
+
   const startPolling = () => {
     const interval = setInterval(fetchRideData, 100000);
     setRefreshInterval(interval);
@@ -73,7 +68,6 @@ const fetchRideData = async () => {
     };
   }, []);
 
-  // Center map on route when ride data changes
   useEffect(() => {
     if (ride?.source?.coordinates && ride?.destination?.coordinates) {
       mapRef.current?.fitToCoordinates([
@@ -96,6 +90,58 @@ const fetchRideData = async () => {
     fetchRideData();
   };
 
+const shareLocation = async () => {
+  if (!ride?.source?.coordinates || !ride?.destination?.coordinates) return;
+
+  const sourceLat = ride.source.coordinates[1];
+  const sourceLng = ride.source.coordinates[0];
+  const destLat = ride.destination.coordinates[1];
+  const destLng = ride.destination.coordinates[0];
+
+  // Create Google Maps URL
+  const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${sourceLat},${sourceLng}&destination=${destLat},${destLng}&travelmode=driving`;
+  
+  // Create a more user-friendly message
+  const message = `My ride details:\n\nPickup: ${ride.source.address}\nDestination: ${ride.destination.address}\n\nView route on Google Maps: ${mapsUrl}`;
+
+  try {
+    if (Platform.OS !== 'web') {
+      // Use React Native's Share API for native sharing
+      await Share.share({
+        message: message,
+        title: 'Share Ride Details',
+        url: mapsUrl // Some platforms may use this URL
+      }, {
+        // Android-specific options
+        dialogTitle: 'Share Ride Details',
+        // iOS-specific options
+        subject: 'My Ride Details' // For email
+      });
+    } else {
+      // Web implementation with fallback
+      if (navigator.share) {
+        // Web Share API if available
+        await navigator.share({
+          title: 'My Ride Details',
+          text: message,
+          url: mapsUrl
+        });
+      } else {
+        // Fallback for browsers without Share API
+        const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+        window.open(whatsappUrl, '_blank');
+      }
+    }
+  } catch (error) {
+    console.log('Sharing cancelled or failed', error);
+    // Fallback to just opening Google Maps if sharing fails
+    if (Platform.OS !== 'web') {
+      Linking.openURL(mapsUrl);
+    } else {
+      window.open(mapsUrl, '_blank');
+    }
+  }
+};
   const renderStatusIndicator = () => {
     if (!ride) return null;
 
@@ -119,41 +165,46 @@ const fetchRideData = async () => {
   };
 
   const renderDriverInfo = () => {
-  if (!ride?.driverId) return null;
-  const driverName = ride.driverId.username ||'Driver'; 
-  const carDetails = ride.driverId.carType ||'Not available';
-  const phoneText = ride.driverId.phone || 'Phone not available';
-  const licensePlate = ride.driverId.licensePlate || 'License plate not available';
-  const carModel = ride.driverId.carModel || 'Car model not available';
-  const carColor = ride.driverId.carColor || 'Car color not available';
+    if (!ride?.driverId) return null;
+    const driverName = ride.driverId.username ||'Driver'; 
+    const carDetails = ride.driverId.carType ||'Not available';
+    const phoneText = ride.driverId.phone || 'Phone not available';
+    const licensePlate = ride.driverId.licensePlate || 'License plate not available';
+    const carModel = ride.driverId.carModel || 'Car model not available';
+    const carColor = ride.driverId.carColor || 'Car color not available';
 
-  return (
-    <View style={styles.card}>
-      <Text style={styles.cardTitle}>Your Driver</Text>
-      <View style={styles.driverInfo}>
-        <View style={styles.avatarContainer}>
-          <UserIcon size={24} color="#4B5563" />
-        </View>
-        <View>
-          <Text style={styles.driverName}>{driverName}</Text>
-          <Text style={styles.driverDetails}>Car Type: {carDetails}</Text>
-          {/* <Text style={styles.driverDetails}>Rating: {ratingText}</Text> */}
-          <Text style={styles.driverDetails}>Phone: {phoneText}</Text>
-          <Text style={styles.driverDetails}>License Plate: {licensePlate}</Text>
-          <Text style={styles.driverDetails}>Car Model: {carModel}</Text>
-          <Text style={styles.driverDetails}>Car Color: {carColor}</Text>
+    return (
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Your Driver</Text>
+        <View style={styles.driverInfo}>
+          <View style={styles.avatarContainer}>
+            <UserIcon size={24} color="#4B5563" />
+          </View>
+          <View>
+            <Text style={styles.driverName}>{driverName}</Text>
+            <Text style={styles.driverDetails}>Car Type: {carDetails}</Text>
+            <Text style={styles.driverDetails}>Phone: {phoneText}</Text>
+            <Text style={styles.driverDetails}>License Plate: {licensePlate}</Text>
+            <Text style={styles.driverDetails}>Car Model: {carModel}</Text>
+            <Text style={styles.driverDetails}>Car Color: {carColor}</Text>
+          </View>
         </View>
       </View>
-    </View>
-  );
-};
+    );
+  };
 
   const renderRideDetails = () => {
     if (!ride) return null;
 
     return (
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Ride Details</Text>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>Ride Details</Text>
+          <TouchableOpacity onPress={shareLocation} style={styles.shareButton}>
+            <Share2Icon color="#3B82F6" size={20} />
+            <Text style={styles.shareButtonText}>Share</Text>
+          </TouchableOpacity>
+        </View>
         <View style={styles.detailItem}>
           <Text style={styles.detailLabel}>From:</Text>
           <Text style={styles.detailText}>{ride.source.address}</Text>
@@ -294,7 +345,6 @@ const styles = StyleSheet.create({
   },
   header: {
     marginTop: 15,
-    // backgroundColor: '#fa1291',
     padding: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -390,11 +440,27 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 2,
   },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
   cardTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: '#1F2937',
-    marginBottom: 12,
+  },
+  shareButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+  },
+  shareButtonText: {
+    marginLeft: 4,
+    color: '#3B82F6',
+    fontSize: 14,
+    fontWeight: '600',
   },
   driverInfo: {
     flexDirection: 'row',
