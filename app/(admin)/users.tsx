@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   View, 
   Text, 
@@ -30,7 +30,8 @@ import {
   Trash2,
   Check,
   Clock,
-  IdCard
+  IdCard,
+  Building
 } from 'lucide-react-native';
 import * as SecureStore from 'expo-secure-store';
 import { format } from 'date-fns';
@@ -49,6 +50,8 @@ type User = {
   licensePlate?: string;
   carColor?: string;
   rating?: number;
+  department?: string;
+  rollNumber?: string;
   completedRides?: number;
   faceImage?: string;
 };
@@ -163,6 +166,7 @@ export default function UsersScreen() {
       
       const data = await response.json();
       
+      console.log('Fetched Users:', data);
       if (!response.ok || !data.Status) {
         throw new Error(data.Message || 'Failed to fetch users');
       }
@@ -495,6 +499,18 @@ export default function UsersScreen() {
                   <Phone size={18} color="#757575" />
                   <Text style={styles.userDetailLabel}>Phone:</Text>
                   <Text style={styles.userDetailValue}>{selectedUser.phone || 'N/A'}</Text>
+                </View>
+
+                <View style={styles.userDetailItem}>
+                  <User size={18} color="#757575" />
+                  <Text style={styles.userDetailLabel}>Roll number:</Text>
+                  <Text style={styles.userDetailValue}>{selectedUser.rollNumber}</Text>
+                </View>
+
+                <View style={styles.userDetailItem}>
+                  <Building size={18} color="#757575" />
+                  <Text style={styles.userDetailLabel}>Department:</Text>
+                  <Text style={styles.userDetailValue}>{selectedUser.department}</Text>
                 </View>
 
                 <View style={styles.userDetailItem}>
