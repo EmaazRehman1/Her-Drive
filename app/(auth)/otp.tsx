@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '@/hooks/useAuth';
 import * as SecureStore from 'expo-secure-store';
 import * as ImagePicker from 'expo-image-picker';
-import { BASE_URL } from '@/env';
+import { BASE, BASE_URL } from '@/env';
 
 const FemaleVerification = () => {
   const [email, setEmail] = useState('');
@@ -86,7 +86,7 @@ const FemaleVerification = () => {
         type: 'image/jpeg'
       });
 
-      const response = await fetch('https://786d5c1590f2.ngrok-free.app/detect_gender', {
+      const response = await fetch(`${BASE}/detect_gender`, {
         method: 'POST',
         body: formData,
         headers: {

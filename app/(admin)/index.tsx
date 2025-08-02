@@ -106,7 +106,7 @@ export default function AdminDashboardScreen() {
     return ((current - previous) / previous) * 100;
   };
 
-  const formatChangeText = (current: number, previous: number) => {
+  const formatChangeText = (current: number, previous: number):any => {
     const change = calculatePercentageChange(current, previous);
     const isPositive = change >= 0;
     return {
