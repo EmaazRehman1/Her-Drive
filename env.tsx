@@ -1,3 +1,3 @@
-export const BASE_URL= ' https://8febaf21b140.ngrok-free.app/api';
-export const BASE = 'https://8febaf21b140.ngrok-free.app';
+export const BASE_URL= 'https://0f51be9bda0b.ngrok-free.app/api';
+export const BASE = 'https://0f51be9bda0b.ngrok-free.app';
 

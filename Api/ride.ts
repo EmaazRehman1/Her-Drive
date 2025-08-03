@@ -40,6 +40,7 @@ export const createRide = async (rideData: {
       'Content-Type': 'application/json',
     },
   });
+
   
   return response.data;
 };
@@ -51,11 +52,15 @@ export const cancelRide = async (rideId: string) => {
     throw new Error('Not authenticated');
   }
 
-  const response = await axios.put(`${BASE_URL}/api/rides/${rideId}/cancel`, {}, {
+  console.log(`${BASE_URL}/ride/${rideId}/cancel`)
+
+  const response = await axios.put(`${BASE_URL}/ride/${rideId}/cancel`, {}, {
     headers: {
       Authorization: `Bearer ${token}`,
     },
   });
+  console.log(response.data)
+
   
   return response.data;
 };

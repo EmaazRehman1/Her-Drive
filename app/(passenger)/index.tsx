@@ -26,6 +26,7 @@ import { BASE_URL } from '@/env';
 import { useRouter } from 'expo-router';
 import Slider from '@react-native-community/slider';
 import debounce from 'lodash.debounce';
+import FareSlider from '@/components/passenger/FareSlider';
 
 const { width, height } = Dimensions.get('window');
 
@@ -66,6 +67,9 @@ export default function HomeScreen() {
     fareMultiplier: 1,
   });
 
+  const [isManualFareAdjustment, setIsManualFareAdjustment] = useState(false);
+  const [manualFare, setManualFare] = useState(0);
+
   const mapRef = useRef<MapView>(null);
   const { selectedRideType, setSelectedRideType } = useRideBooking();
   const { location } = useLocation();
@@ -76,23 +80,24 @@ export default function HomeScreen() {
   const router = useRouter();
 
   // Calculate fare using useMemo to prevent unnecessary recalculations
-  const fare = useMemo(() => {
-    if (!rideDetails.distance) return 0;
+const fare = useMemo(() => {
+  if (manualFare > 0) return manualFare;
+  if (!rideDetails.distance) return 0;
 
-    let multiplier = rideDetails.fareMultiplier;
-    switch (selectedRideType) {
-      case 'standard':
-        multiplier *= 1;
-        break;
-      case 'premium':
-        multiplier *= 1;
-        break;
-      default:
-        multiplier *= 1;
-    }
+  let multiplier = rideDetails.fareMultiplier;
+  switch (selectedRideType) {
+    case 'standard':
+      multiplier *= 1;
+      break;
+    case 'premium':
+      multiplier *= 1;
+      break;
+    default:
+      multiplier *= 1;
+  }
 
-    return Math.round(rideDetails.baseFare * multiplier);
-  }, [rideDetails.baseFare, rideDetails.fareMultiplier, selectedRideType]);
+  return Math.round(rideDetails.baseFare * multiplier);
+}, [rideDetails.baseFare, rideDetails.fareMultiplier, selectedRideType, manualFare]);
 
   // Initialize map with user's location (only once)
   useEffect(() => {
@@ -332,6 +337,9 @@ export default function HomeScreen() {
       friction: 12,
     }).start();
   }, [bottomSheetHeight]);
+
+
+
 
   const handleConfirmRide = async () => {
     try {
@@ -687,7 +695,7 @@ export default function HomeScreen() {
             <View style={styles.rideOptions}>
               <MemoizedRideOptionCard
                 title="Standard"
-                price={`Rs ${fare}`}
+                price={`Rs ${rideDetails.baseFare}`}
                 icon={<Car size={24} color="#333" />}
                 isSelected={selectedRideType === 'standard'}
                 onSelect={() => {
@@ -697,7 +705,7 @@ export default function HomeScreen() {
               />
               <MemoizedRideOptionCard
                 title="Premium"
-                price={`Rs ${Math.round(fare * 1.5)}`}
+                price={`Rs ${Math.round(rideDetails.baseFare * 1.5)}`}
                 icon={<Car size={24} color="#333" />}
                 isSelected={selectedRideType === 'premium'}
                 onSelect={() => {
@@ -707,38 +715,43 @@ export default function HomeScreen() {
               />
             </View>
 
-            {rideDetails.distance && (
-              <View style={styles.fareAdjustmentContainer}>
-                <Text style={styles.fareAdjustmentTitle}>
-                  Fare Adjustment: {rideDetails.fareMultiplier.toFixed(1)}x
-                </Text>
-                <View style={styles.fareInfo}>
-                  <Text style={styles.fareInfoText}>
-                    Distance: {rideDetails.distance.toFixed(1)} km
-                  </Text>
-                  <Text style={styles.fareInfoText}>
-                    Base Fare: Rs {rideDetails.baseFare.toFixed(0)}
-                  </Text>
-                </View>
-                {/* <Slider
-                  style={styles.slider}
-                  minimumValue={0.5}
-                  maximumValue={2}
-                  step={0.1}
-                  value={rideDetails.fareMultiplier}
-                  onValueChange={(value) => {
-                    setRideDetails(prev => ({ ...prev, fareMultiplier: value }));
-                  }}
-                  minimumTrackTintColor="#00A86B"
-                  maximumTrackTintColor="#E0E0E0"
-                  thumbTintColor="#00A86B"
-                /> */}
-                <View style={styles.farePreview}>
-                  <Text style={styles.farePreviewText}>Final Fare:</Text>
-                  <Text style={styles.farePreviewAmount}>Rs {selectedRideType==="premium" ? fare * 1.5 : fare}</Text>
-                </View>
-              </View>
-            )}
+{rideDetails.distance && (
+  <View style={styles.fareAdjustmentContainer}>
+    {isManualFareAdjustment ? (
+      <FareSlider
+        baseFare={fare}
+        onConfirm={(confirmedPrice) => {
+          setManualFare(confirmedPrice);
+          setIsManualFareAdjustment(false);
+        }}
+        onPriceChange={(newPrice) => setManualFare(newPrice)}
+      />
+    ) : (
+      <>
+        <View style={styles.fareInfo}>
+          <Text style={styles.fareInfoText}>
+            Distance: {rideDetails.distance.toFixed(1)} km
+          </Text>
+          <Text style={styles.fareInfoText}>
+            Base Fare: Rs {rideDetails.baseFare.toFixed(0)}
+          </Text>
+        </View>
+        
+        <View style={styles.farePreview}>
+          <Text style={styles.farePreviewText}>Final Fare:</Text>
+          <Text style={styles.farePreviewAmount}>Rs {fare}</Text>
+        </View>
+        
+        <TouchableOpacity
+          style={styles.adjustFareButton}
+          onPress={() => setIsManualFareAdjustment(true)}
+        >
+          <Text style={styles.adjustFareButtonText}>Adjust Fare</Text>
+        </TouchableOpacity>
+      </>
+    )}
+  </View>
+)}
 
             <TouchableOpacity
               style={styles.bookRideButton}
@@ -1126,6 +1139,20 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
+  adjustFareButton: {
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#00A86B',
+  paddingVertical: 12,
+  borderRadius: 8,
+  marginTop: 16,
+  alignItems: 'center',
+},
+adjustFareButtonText: {
+  color: '#00A86B',
+  fontSize: 16,
+  fontWeight: '600',
+},
 
 
   searchIcon: {
