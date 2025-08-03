@@ -4,7 +4,7 @@ import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import MapViewDirections from 'react-native-maps-directions';
 import { MapPinIcon, UserIcon, ClockIcon, CheckCircleIcon, XCircleIcon, RefreshCwIcon, Share2Icon } from 'lucide-react-native';
 import * as SecureStore from 'expo-secure-store';
-import { getOngoingRide } from '../../Api/ride';
+import { cancelRide, getOngoingRide } from '../../Api/ride';
 import { Share } from 'react-native';
 
 const GOOGLE_MAPS_APIKEY = 'AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM';
@@ -13,6 +13,8 @@ const RideStatusScreen = () => {
   const mapRef = useRef<any>(null);
   const [ride, setRide] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isCanceling, setIsCanceling] = useState(false);
   const [error, setError] = useState<any>(null);
   const [user, setUser] = useState<any>(null);
   const [refreshInterval, setRefreshInterval] = useState<any>(null);
@@ -49,6 +51,7 @@ const RideStatusScreen = () => {
       }
     } finally {
       setIsLoading(false);
+      setIsRefreshing(false);
     }
   };
 
@@ -87,61 +90,68 @@ const RideStatusScreen = () => {
   }, [ride]);
 
   const handleRefresh = () => {
+    setIsRefreshing(true);
     fetchRideData();
   };
 
-const shareLocation = async () => {
-  if (!ride?.source?.coordinates || !ride?.destination?.coordinates) return;
+  const handleCancelRide = async () => {
+    if (!ride?._id) return;
+    
+    try {
+      setIsCanceling(true);
+      await cancelRide(ride._id);
+      await fetchRideData();
+    } catch (err) {
+      console.error('Failed to cancel ride:', err);
+      setError('Failed to cancel ride. Please try again.');
+    } finally {
+      setIsCanceling(false);
+    }
+  };
 
-  const sourceLat = ride.source.coordinates[1];
-  const sourceLng = ride.source.coordinates[0];
-  const destLat = ride.destination.coordinates[1];
-  const destLng = ride.destination.coordinates[0];
+  const shareLocation = async () => {
+    if (!ride?.source?.coordinates || !ride?.destination?.coordinates) return;
 
-  // Create Google Maps URL
-  const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${sourceLat},${sourceLng}&destination=${destLat},${destLng}&travelmode=driving`;
-  
-  // Create a more user-friendly message
-  const message = `My ride details:\n\nPickup: ${ride.source.address}\nDestination: ${ride.destination.address}\n\nView route on Google Maps: ${mapsUrl}`;
+    const sourceLat = ride.source.coordinates[1];
+    const sourceLng = ride.source.coordinates[0];
+    const destLat = ride.destination.coordinates[1];
+    const destLng = ride.destination.coordinates[0];
 
-  try {
-    if (Platform.OS !== 'web') {
-      // Use React Native's Share API for native sharing
-      await Share.share({
-        message: message,
-        title: 'Share Ride Details',
-        url: mapsUrl // Some platforms may use this URL
-      }, {
-        // Android-specific options
-        dialogTitle: 'Share Ride Details',
-        // iOS-specific options
-        subject: 'My Ride Details' // For email
-      });
-    } else {
-      // Web implementation with fallback
-      if (navigator.share) {
-        // Web Share API if available
-        await navigator.share({
-          title: 'My Ride Details',
-          text: message,
+    const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${sourceLat},${sourceLng}&destination=${destLat},${destLng}&travelmode=driving`;
+    const message = `My ride details:\n\nPickup: ${ride.source.address}\nDestination: ${ride.destination.address}\n\nView route on Google Maps: ${mapsUrl}`;
+
+    try {
+      if (Platform.OS !== 'web') {
+        await Share.share({
+          message: message,
+          title: 'Share Ride Details',
           url: mapsUrl
+        }, {
+          dialogTitle: 'Share Ride Details',
+          subject: 'My Ride Details'
         });
       } else {
-        // Fallback for browsers without Share API
-        const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-        window.open(whatsappUrl, '_blank');
+        if (navigator.share) {
+          await navigator.share({
+            title: 'My Ride Details',
+            text: message,
+            url: mapsUrl
+          });
+        } else {
+          const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+          window.open(whatsappUrl, '_blank');
+        }
+      }
+    } catch (error) {
+      console.log('Sharing cancelled or failed', error);
+      if (Platform.OS !== 'web') {
+        Linking.openURL(mapsUrl);
+      } else {
+        window.open(mapsUrl, '_blank');
       }
     }
-  } catch (error) {
-    console.log('Sharing cancelled or failed', error);
-    // Fallback to just opening Google Maps if sharing fails
-    if (Platform.OS !== 'web') {
-      Linking.openURL(mapsUrl);
-    } else {
-      window.open(mapsUrl, '_blank');
-    }
-  }
-};
+  };
+
   const renderStatusIndicator = () => {
     if (!ride) return null;
 
@@ -229,6 +239,7 @@ const shareLocation = async () => {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#3B82F6" />
+        <Text style={styles.loadingText}>Loading ride details...</Text>
       </View>
     );
   }
@@ -237,8 +248,16 @@ const shareLocation = async () => {
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.button} onPress={handleRefresh}>
-          <Text style={styles.buttonText}>Try Again</Text>
+        <TouchableOpacity 
+          style={styles.button} 
+          onPress={handleRefresh}
+          disabled={isRefreshing}
+        >
+          {isRefreshing ? (
+            <ActivityIndicator color="white" />
+          ) : (
+            <Text style={styles.buttonText}>Try Again</Text>
+          )}
         </TouchableOpacity>
       </View>
     );
@@ -248,8 +267,16 @@ const shareLocation = async () => {
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.messageText}>No ongoing ride found</Text>
-        <TouchableOpacity style={styles.button} onPress={handleRefresh}>
-          <Text style={styles.buttonText}>Check Again</Text>
+        <TouchableOpacity 
+          style={styles.button} 
+          onPress={handleRefresh}
+          disabled={isRefreshing}
+        >
+          {isRefreshing ? (
+            <ActivityIndicator color="white" />
+          ) : (
+            <Text style={styles.buttonText}>Check Again</Text>
+          )}
         </TouchableOpacity>
       </View>
     );
@@ -260,13 +287,22 @@ const shareLocation = async () => {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Your Ride</Text>
-        <TouchableOpacity onPress={handleRefresh}>
-          <RefreshCwIcon color="white" size={24} />
+        <TouchableOpacity onPress={handleRefresh} disabled={isRefreshing}>
+          {isRefreshing ? (
+            <ActivityIndicator color="white" />
+          ) : (
+            <RefreshCwIcon color="white" size={24} />
+          )}
         </TouchableOpacity>
       </View>
 
       {/* Map View */}
       <View style={styles.mapContainer}>
+        {isRefreshing && (
+          <View style={styles.mapOverlay}>
+            <ActivityIndicator size="large" color="#3B82F6" />
+          </View>
+        )}
         <MapView
           ref={mapRef}
           style={styles.map}
@@ -328,8 +364,16 @@ const shareLocation = async () => {
             </TouchableOpacity>
           )}
           {ride.status !== 'completed' && ride.status !== 'canceled' && (
-            <TouchableOpacity style={[styles.button, styles.cancelButton]}>
-              <Text style={styles.buttonText}>Cancel Ride</Text>
+            <TouchableOpacity 
+              onPress={handleCancelRide}
+              style={[styles.button, styles.cancelButton]}
+              disabled={isCanceling}
+            >
+              {isCanceling ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <Text style={styles.buttonText}>Cancel Ride</Text>
+              )}
             </TouchableOpacity>
           )}
         </View>
@@ -356,7 +400,7 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
   },
   headerTitle: {
-    color: 'black',
+    color: 'white',
     fontSize: 20,
     fontWeight: '700',
   },
@@ -370,6 +414,18 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
+    position: 'relative',
+  },
+  mapOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255,255,255,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1,
   },
   map: {
     flex: 1,
@@ -520,6 +576,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#1F2937',
   },
   errorContainer: {
     flex: 1,

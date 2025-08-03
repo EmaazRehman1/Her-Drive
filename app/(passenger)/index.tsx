@@ -1,8 +1,7 @@
-import { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
-  StyleSheet,
   TouchableOpacity,
   TextInput,
   ScrollView,
@@ -11,6 +10,7 @@ import {
   Alert,
   FlatList,
   ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -24,6 +24,8 @@ import { useRideMatching } from '@/hooks/useRideMatching';
 import * as SecureStore from 'expo-secure-store';
 import { BASE_URL } from '@/env';
 import { useRouter } from 'expo-router';
+import Slider from '@react-native-community/slider';
+import debounce from 'lodash.debounce';
 
 const { width, height } = Dimensions.get('window');
 
@@ -42,9 +44,11 @@ type PlacePrediction = {
   };
 };
 
+const MemoizedRideOptionCard = React.memo(RideOptionCard);
+
 export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [bookingStep, setBookingStep] = useState(0); // 0: idle, 1: location selection, 2: ride selection
+  const [bookingStep, setBookingStep] = useState(0);
   const [startLocation, setStartLocation] = useState<Location | null>(null);
   const [destinationLocation, setDestinationLocation] = useState<Location | null>(null);
   const [placePredictions, setPlacePredictions] = useState<PlacePrediction[]>([]);
@@ -55,6 +59,13 @@ export default function HomeScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingLocation, setIsLoadingLocation] = useState(false);
 
+  const [rideDetails, setRideDetails] = useState({
+    distance: null as number | null,
+    duration: null as number | null,
+    baseFare: 0,
+    fareMultiplier: 1,
+  });
+
   const mapRef = useRef<MapView>(null);
   const { selectedRideType, setSelectedRideType } = useRideBooking();
   const { location } = useLocation();
@@ -64,9 +75,28 @@ export default function HomeScreen() {
   const searchTimeoutRef = useRef<any | null>(null);
   const router = useRouter();
 
-  // Initialize map with user's location
+  // Calculate fare using useMemo to prevent unnecessary recalculations
+  const fare = useMemo(() => {
+    if (!rideDetails.distance) return 0;
+
+    let multiplier = rideDetails.fareMultiplier;
+    switch (selectedRideType) {
+      case 'standard':
+        multiplier *= 1;
+        break;
+      case 'premium':
+        multiplier *= 1;
+        break;
+      default:
+        multiplier *= 1;
+    }
+
+    return Math.round(rideDetails.baseFare * multiplier);
+  }, [rideDetails.baseFare, rideDetails.fareMultiplier, selectedRideType]);
+
+  // Initialize map with user's location (only once)
   useEffect(() => {
-    if (location) {
+    if (location && !mapRegion) {
       const initialRegion = {
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
@@ -74,74 +104,48 @@ export default function HomeScreen() {
         longitudeDelta: 0.008,
       };
       setMapRegion(initialRegion);
-      setStartLocation({
+      setStartLocation(prev => prev || {
         latitude: location.coords.latitude,
         longitude: location.coords.longitude,
         address: 'Current Location',
       });
       mapRef.current?.animateToRegion(initialRegion, 800);
     }
-  }, [location]);
+  }, [location, mapRegion]);
 
-  const handleSearchFocus = () => {
-    setBookingStep(1);
-    setMapSelectionType('destination');
-    Animated.parallel([
-      Animated.spring(bottomSheetHeight, {
-        toValue: height * 0.75,
-        useNativeDriver: false,
-        tension: 80,
-        friction: 12,
-      }),
-      Animated.timing(searchBarOpacity, {
-        toValue: 0.3,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
-  const fetchPlacePredictions = async (query: string) => {
-    if (!query || query.length < 2) {
-      setPlacePredictions([]);
-      return;
-    }
-
-    setIsSearching(true);
-    try {
-      const response = await fetch(
-        `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM&components=country:pk&types=establishment|geocode`
-      );
-      const data = await response.json();
-      
-      if (data.status === 'OK') {
-        setPlacePredictions(data.predictions);
-      } else {
+  // Debounced search function
+  const debouncedSearch = useCallback(
+    debounce(async (query: string) => {
+      if (!query || query.length < 2) {
         setPlacePredictions([]);
+        return;
       }
-    } catch (error) {
-      console.error('Error fetching place predictions:', error);
-      setPlacePredictions([]);
-    } finally {
-      setIsSearching(false);
-    }
-  };
+
+      setIsSearching(true);
+      try {
+        const response = await fetch(
+          `https://maps.googleapis.com/maps/api/place/autocomplete/json?input=${encodeURIComponent(query)}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM&components=country:pk&types=establishment|geocode`
+        );
+        const data = await response.json();
+
+        if (data.status === 'OK') {
+          setPlacePredictions(data.predictions);
+        } else {
+          setPlacePredictions([]);
+        }
+      } catch (error) {
+        console.error('Error fetching place predictions:', error);
+        setPlacePredictions([]);
+      } finally {
+        setIsSearching(false);
+      }
+    }, 500),
+    []
+  );
 
   const handleSearchChange = (text: string) => {
     setSearchQuery(text);
-    
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-    
-    if (text.length > 1) {
-      searchTimeoutRef.current = setTimeout(() => {
-        fetchPlacePredictions(text);
-      }, 500);
-    } else {
-      setPlacePredictions([]);
-      setIsSearching(false);
-    }
+    debouncedSearch(text);
   };
 
   const getPlaceDetails = async (placeId: string) => {
@@ -150,7 +154,7 @@ export default function HomeScreen() {
         `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM&fields=geometry,formatted_address,name`
       );
       const data = await response.json();
-      
+
       if (data.status === 'OK') {
         return data.result;
       }
@@ -164,7 +168,7 @@ export default function HomeScreen() {
   const handleSelectLocation = async (place: PlacePrediction) => {
     setIsLoadingLocation(true);
     const placeDetails = await getPlaceDetails(place.place_id);
-    
+
     if (!placeDetails) {
       setIsLoadingLocation(false);
       Alert.alert('Error', 'Could not get location details');
@@ -181,12 +185,10 @@ export default function HomeScreen() {
       setStartLocation(location);
     } else {
       setDestinationLocation(location);
-      // Move to ride selection step
       setBookingStep(2);
       animateBottomSheet(height * 0.6);
     }
 
-    // Animate map to show the selected location
     mapRef.current?.animateToRegion(
       {
         ...location,
@@ -203,32 +205,32 @@ export default function HomeScreen() {
 
   const handleMapPress = (e: any) => {
     if (!isSelectingOnMap) return;
-    
+
     const { latitude, longitude } = e.nativeEvent.coordinate;
     setTempMapSelection({ latitude, longitude });
   };
 
   const confirmMapSelection = async () => {
     if (!tempMapSelection) return;
-    
+
     setIsLoadingLocation(true);
     try {
       const response = await fetch(
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${tempMapSelection.latitude},${tempMapSelection.longitude}&key=AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM`
       );
       const data = await response.json();
-      
+
       if (data.status !== 'OK') {
         throw new Error('Could not get address for this location');
       }
 
       const address = data.results[0]?.formatted_address || 'Selected Location';
-      
+
       const location = {
         ...tempMapSelection,
         address,
       };
-      
+
       if (mapSelectionType === 'start') {
         setStartLocation(location);
       } else {
@@ -236,10 +238,10 @@ export default function HomeScreen() {
         setBookingStep(2);
         animateBottomSheet(height * 0.6);
       }
-      
+
       setIsSelectingOnMap(false);
       setTempMapSelection(null);
-      
+
       mapRef.current?.animateToRegion(
         {
           ...location,
@@ -262,8 +264,7 @@ export default function HomeScreen() {
     setPlacePredictions([]);
     setSearchQuery('');
     animateBottomSheet(200);
-    
-    // Center map on current selection or user location
+
     const targetLocation = type === 'start' ? startLocation : destinationLocation;
     if (targetLocation) {
       mapRef.current?.animateToRegion({
@@ -281,7 +282,25 @@ export default function HomeScreen() {
     }
   };
 
-  const handleCancelBooking = () => {
+  const handleSearchFocus = useCallback(() => {
+    setBookingStep(1);
+    setMapSelectionType('destination');
+    Animated.parallel([
+      Animated.spring(bottomSheetHeight, {
+        toValue: height * 0.75,
+        useNativeDriver: false,
+        tension: 80,
+        friction: 12,
+      }),
+      Animated.timing(searchBarOpacity, {
+        toValue: 0.3,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [bottomSheetHeight, searchBarOpacity]);
+
+  const handleCancelBooking = useCallback(() => {
     setBookingStep(0);
     setSearchQuery('');
     setPlacePredictions([]);
@@ -289,7 +308,7 @@ export default function HomeScreen() {
     setTempMapSelection(null);
     setDestinationLocation(null);
     setSelectedRideType('standard');
-    
+
     Animated.parallel([
       Animated.spring(bottomSheetHeight, {
         toValue: 0,
@@ -303,16 +322,16 @@ export default function HomeScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  };
+  }, [bottomSheetHeight, searchBarOpacity]);
 
-  const animateBottomSheet = (toValue: number) => {
+  const animateBottomSheet = useCallback((toValue: number) => {
     Animated.spring(bottomSheetHeight, {
       toValue,
       useNativeDriver: false,
       tension: 80,
       friction: 12,
     }).start();
-  };
+  }, [bottomSheetHeight]);
 
   const handleConfirmRide = async () => {
     try {
@@ -344,7 +363,9 @@ export default function HomeScreen() {
           address: destinationLocation.address || '',
         },
         rideType: selectedRideType,
-        fare:500
+        fare: fare,
+        distance: rideDetails.distance,
+        duration: rideDetails.duration,
       };
 
       const response = await fetch(`${BASE_URL}/ride`, {
@@ -366,9 +387,7 @@ export default function HomeScreen() {
           text: 'OK',
           onPress: () => {
             handleCancelBooking();
-            router.push("/(passenger)/RideStatusScreen")
-            
-            
+            router.push("/(passenger)/RideStatusScreen");
           }
         }
       ]);
@@ -378,11 +397,32 @@ export default function HomeScreen() {
     }
   };
 
-  const switchLocations = () => {
-    const temp = startLocation;
+  const switchLocations = useCallback(() => {
     setStartLocation(destinationLocation);
-    setDestinationLocation(temp);
-  };
+    setDestinationLocation(startLocation);
+  }, [startLocation, destinationLocation]);
+
+  // Debounced directions callback
+  const handleDirectionsReady = useCallback(
+    debounce((result) => {
+      const calculatedBaseFare = 50 + (result.distance * 20);
+      setRideDetails(prev => ({
+        ...prev,
+        distance: result.distance,
+        duration: result.duration,
+        baseFare: calculatedBaseFare,
+      }));
+
+      mapRef.current?.fitToCoordinates(
+        [startLocation, destinationLocation],
+        {
+          edgePadding: { top: 100, right: 50, bottom: 350, left: 50 },
+          animated: true,
+        }
+      );
+    }, 500),
+    [startLocation, destinationLocation]
+  );
 
   return (
     <View style={styles.container}>
@@ -450,15 +490,7 @@ export default function HomeScreen() {
               strokeColor="#007AFF"
               optimizeWaypoints={true}
               mode="DRIVING"
-              onReady={(result) => {
-                mapRef.current?.fitToCoordinates(
-                  [startLocation, destinationLocation],
-                  {
-                    edgePadding: { top: 100, right: 50, bottom: 350, left: 50 },
-                    animated: true,
-                  }
-                );
-              }}
+              onReady={handleDirectionsReady}
             />
           )}
         </MapView>
@@ -471,7 +503,7 @@ export default function HomeScreen() {
               Tap on the map to select your {mapSelectionType === 'start' ? 'pickup' : 'destination'} location
             </Text>
           </View>
-          
+
           <View style={styles.mapSelectionActions}>
             {tempMapSelection && (
               <TouchableOpacity
@@ -488,7 +520,7 @@ export default function HomeScreen() {
                 )}
               </TouchableOpacity>
             )}
-            
+
             <TouchableOpacity
               style={styles.cancelMapButton}
               onPress={() => {
@@ -651,25 +683,62 @@ export default function HomeScreen() {
             </View>
 
             <Text style={styles.rideOptionsTitle}>Available rides</Text>
-            
+
             <View style={styles.rideOptions}>
-              <RideOptionCard
+              <MemoizedRideOptionCard
                 title="Standard"
-                price="Rs 250"
+                price={`Rs ${fare}`}
                 icon={<Car size={24} color="#333" />}
                 isSelected={selectedRideType === 'standard'}
-                onSelect={() => setSelectedRideType('standard')}
-                arrivalTime="3 min"
+                onSelect={() => {
+                  setSelectedRideType('standard');
+                }}
+                arrivalTime={rideDetails.duration ? `${Math.round(rideDetails.duration / 60)} min` : 'Calculating...'}
               />
-              <RideOptionCard
+              <MemoizedRideOptionCard
                 title="Premium"
-                price="Rs 380"
+                price={`Rs ${Math.round(fare * 1.5)}`}
                 icon={<Car size={24} color="#333" />}
                 isSelected={selectedRideType === 'premium'}
-                onSelect={() => setSelectedRideType('premium')}
-                arrivalTime="5 min"
+                onSelect={() => {
+                  setSelectedRideType('premium');
+                }}
+                arrivalTime={rideDetails.duration ? `${Math.round(rideDetails.duration / 60) + 2} min` : 'Calculating...'}
               />
             </View>
+
+            {rideDetails.distance && (
+              <View style={styles.fareAdjustmentContainer}>
+                <Text style={styles.fareAdjustmentTitle}>
+                  Fare Adjustment: {rideDetails.fareMultiplier.toFixed(1)}x
+                </Text>
+                <View style={styles.fareInfo}>
+                  <Text style={styles.fareInfoText}>
+                    Distance: {rideDetails.distance.toFixed(1)} km
+                  </Text>
+                  <Text style={styles.fareInfoText}>
+                    Base Fare: Rs {rideDetails.baseFare.toFixed(0)}
+                  </Text>
+                </View>
+                {/* <Slider
+                  style={styles.slider}
+                  minimumValue={0.5}
+                  maximumValue={2}
+                  step={0.1}
+                  value={rideDetails.fareMultiplier}
+                  onValueChange={(value) => {
+                    setRideDetails(prev => ({ ...prev, fareMultiplier: value }));
+                  }}
+                  minimumTrackTintColor="#00A86B"
+                  maximumTrackTintColor="#E0E0E0"
+                  thumbTintColor="#00A86B"
+                /> */}
+                <View style={styles.farePreview}>
+                  <Text style={styles.farePreviewText}>Final Fare:</Text>
+                  <Text style={styles.farePreviewAmount}>Rs {selectedRideType==="premium" ? fare * 1.5 : fare}</Text>
+                </View>
+              </View>
+            )}
 
             <TouchableOpacity
               style={styles.bookRideButton}
@@ -683,7 +752,6 @@ export default function HomeScreen() {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -691,9 +759,9 @@ const styles = StyleSheet.create({
   },
   map: {
     ...StyleSheet.absoluteFillObject,
-    
+
   },
-  markerInner:{
+  markerInner: {
     width: 20,
     height: 20,
     borderRadius: 10,
@@ -707,7 +775,7 @@ const styles = StyleSheet.create({
     elevation: 3,
 
   },
-  mapInstructions:{
+  mapInstructions: {
     position: 'absolute',
     top: 20,
     left: 20,
@@ -735,9 +803,9 @@ const styles = StyleSheet.create({
     // backgroundColor: 'rgba(0, 0, 0, 0)',
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex:0
+    zIndex: 0
   },
-  tempMarker:{
+  tempMarker: {
     width: 30,
     height: 30,
     borderRadius: 15,
@@ -756,7 +824,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
     textAlign: 'center',
-    
+
   },
   cancelMapButton: {
     backgroundColor: '#F5F5F5',
@@ -769,7 +837,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '500',
   },
-  mapSelectionActions:{
+  mapSelectionActions: {
     flexDirection: 'row',
     justifyContent: 'center',
     width: '80%',
@@ -1031,7 +1099,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-  
+
   pickupMarker: {
     width: 30,
     height: 30,
@@ -1073,8 +1141,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginTop: 12,
   },
-  
-  
+
+
   locationButtons: {
     flexDirection: 'row',
     gap: 12,
@@ -1147,7 +1215,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 8,
   },
-  
+
   tripInfo: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1166,7 +1234,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#00A86B',
   },
-  
+
   locations: {
     flex: 1,
   },
@@ -1311,6 +1379,47 @@ const styles = StyleSheet.create({
     backgroundColor: '#00A86B',
     top: 19,
   },
+  fareAdjustmentContainer: {
+  backgroundColor: '#F8F8F8',
+  borderRadius: 12,
+  padding: 16,
+  marginTop: 16,
+},
+fareAdjustmentTitle: {
+  fontSize: 16,
+  fontWeight: '600',
+  color: '#333',
+  marginBottom: 8,
+},
+fareInfo: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  marginBottom: 12,
+},
+fareInfoText: {
+  fontSize: 14,
+  color: '#666',
+},
+slider: {
+  width: '100%',
+  height: 40,
+},
+farePreview: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginTop: 16,
+},
+farePreviewText: {
+  fontSize: 16,
+  color: '#333',
+  fontWeight: '500',
+},
+farePreviewAmount: {
+  fontSize: 18,
+  fontWeight: '700',
+  color: '#00A86B',
+},
 });
 
 const mapStyle = [
