@@ -48,6 +48,13 @@ export default function RegisterScreen() {
       setError('Passwords do not match');
       return;
     }
+
+    const validCnic = /^\d{5}-\d{7}-[02468]$/;
+    if (!validCnic.test(cnic)) {
+      setError('Please enter a valid CNIC for a female (format: XXXXX-XXXXXXX-X)');
+      return;
+    }
+
     const email = await SecureStore.getItemAsync('userEmail');
     const newUser = {
       name,
