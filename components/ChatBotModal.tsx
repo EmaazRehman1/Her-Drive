@@ -43,7 +43,9 @@ export default function ChatbotModal() {
   - Offer support for any issues
   - Maintain a friendly, professional tone
   - Only provide information relevant to the HerDrive service
-  
+  - To book a ride, Signup and wait for admin approval. After approval, you can book rides through the app.
+  - For approval, you must provide your CNIC, phone number, and image to verify your identity.
+
   Remember:
   - You cannot book rides directly (users must use the app)
   - Always prioritize women's safety
@@ -62,13 +64,12 @@ export default function ChatbotModal() {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer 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`,
-          "HTTP-Referer": "https://herdrive.com", 
+          "Authorization": `Bearer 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`,
           "X-Title": "HerDrive App",
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          "model": "qwen/qwen3-coder:free",
+          "model": "meta-llama/llama-3.3-70b-instruct:free",
           "messages": [
             { "role": "system", "content": systemPrompt },
             { "role": "user", "content": input }
@@ -77,6 +78,7 @@ export default function ChatbotModal() {
       });
 
       const data = await response.json();
+      console.log("API Response:", data);
       const botMessage = { 
         id: Date.now().toString(), 
         text: data.choices[0]?.message?.content || "Sorry, I couldn't process that request.", 
