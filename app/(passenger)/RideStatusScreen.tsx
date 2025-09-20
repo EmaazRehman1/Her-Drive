@@ -6,8 +6,7 @@ import { MapPinIcon, UserIcon, ClockIcon, CheckCircleIcon, XCircleIcon, RefreshC
 import * as SecureStore from 'expo-secure-store';
 import { cancelRide, getOngoingRide } from '../../Api/ride';
 import { Share } from 'react-native';
-
-const GOOGLE_MAPS_APIKEY = 'AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM';
+import GOOGLE_MAPS_APIKEY from '@env'
 
 const RideStatusScreen = () => {
   const mapRef = useRef<any>(null);

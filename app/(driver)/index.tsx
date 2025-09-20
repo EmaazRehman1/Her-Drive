@@ -37,6 +37,7 @@ import * as Location from 'expo-location';
 import { BASE_URL } from '@/env';
 import * as SecureStore from 'expo-secure-store';
 import { FlatList } from 'react-native';
+import GOOGLE_MAPS_APIKEY from '@env'
 
 interface Ride {
   _id: string;
@@ -90,7 +91,7 @@ export default function DriverHomeScreen() {
   const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [routeCoordinates, setRouteCoordinates] = useState([]);
-  const GOOGLE_MAPS_APIKEY = "AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM";
+  
 
   const requestCallPermission = async (): Promise<boolean> => {
   try {

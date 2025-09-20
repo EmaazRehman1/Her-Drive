@@ -42,7 +42,7 @@ const GooglePlacesAutocomplete: React.FC<GooglePlacesAutocompleteProps> = ({
   placeholder = 'Search',
   onPress,
   query = {
-    key: Constants.expoConfig?.extra?.googlePlacesApiKey || 'AIzaSyCqw1dzXk74gdrqunxHYiuVLSEIHu4fbcM',
+    key: Constants.expoConfig?.extra?.googlePlacesApiKey ,
     language: 'en',
     types: 'geocode',
   },

@@ -1,7 +1,7 @@
-// components/ChatbotModal.js
 import React, { useState, useRef, useEffect } from 'react';
 import { View, Modal, TextInput, Text, TouchableOpacity, StyleSheet, FlatList, KeyboardAvoidingView, Platform, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { OPENAI_APIKEY } from "@env";
 
 export default function ChatbotModal() {
   const [visible, setVisible] = useState(false);
@@ -64,7 +64,7 @@ export default function ChatbotModal() {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: {
-          "Authorization": `Bearer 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`,
+          "Authorization": `Bearer ${OPENAI_APIKEY}`,
           "X-Title": "HerDrive App",
           "Content-Type": "application/json"
         },
